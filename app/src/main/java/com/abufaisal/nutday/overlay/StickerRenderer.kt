@@ -1,5 +1,6 @@
 package com.abufaisal.nutday.overlay
 
+import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -59,6 +60,7 @@ object StickerCatalog {
  * Renders all sticker artwork in a 100x100 design space. Line art is revealed with PathMeasure
  * trimming, then loops gently. Paint/Path/PathMeasure instances are reused across frames.
  */
+@SuppressLint("UseKtx")
 class StickerRenderer(private val fonts: FontProvider) {
     private val artwork = HashMap<String, Artwork>()
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {

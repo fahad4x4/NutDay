@@ -1,12 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include
-        domain="database"
-        path="." />
-    <include
-        domain="sharedpref"
-        path="." />
     <exclude
-        domain="cache"
+        domain="root"
         path="." />
 </full-backup-content>

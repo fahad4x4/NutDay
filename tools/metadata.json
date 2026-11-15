@@ -1,0 +1,108 @@
+{
+  "2298034703": [
+    {"id": "bunny_ears_face", "name": "Bunny ears", "category": "faces", "tags": ["bunny", "ears", "face", "animal", "whiskers"]}
+  ],
+  "2418592741": [
+    {"id": "coffee_cup_continuous", "name": "Coffee cup, one line", "category": "food_drink", "tags": ["coffee", "cup", "drink", "line_art", "continuous_line"]}
+  ],
+  "2473570975": [
+    {"id": "disco_ball_outline", "name": "Disco ball outline", "category": "objects", "tags": ["disco", "ball", "party", "line_art"]},
+    {"id": "disco_ball_filled", "name": "Disco ball filled", "category": "objects", "tags": ["disco", "ball", "party", "bold"]},
+    {"id": "disco_ball_blue", "name": "Blue disco ball", "category": "objects", "tags": ["disco", "ball", "party", "blue", "color"]}
+  ],
+  "2479416043": [
+    {"id": "radial_burst_ink", "name": "Ink burst", "category": "decor", "tags": ["burst", "rays", "emphasis", "ink"]}
+  ],
+  "2495995079": [
+    {"id": "coffee_cup_top_view", "name": "Coffee from above", "category": "food_drink", "tags": ["coffee", "cup", "saucer", "leaves", "drink"]}
+  ],
+  "2507974495": [
+    {"id": "latte_art_cup", "name": "Latte art cup", "category": "food_drink", "tags": ["latte", "coffee", "cup", "leaf", "drink"]}
+  ],
+  "2515936315": [
+    {"id": "bunny_sunglasses", "name": "Cool bunny", "category": "characters", "tags": ["bunny", "sunglasses", "cool", "character", "line_art"]}
+  ],
+  "2550274131": [
+    {"id": "thumbs_up_line", "name": "Thumbs up line", "category": "reactions", "tags": ["thumbs_up", "like", "approval", "line_art"]}
+  ],
+  "2696644307": [
+    {"id": "thumbs_up_bold", "name": "Bold thumbs up", "category": "reactions", "tags": ["thumbs_up", "like", "approval", "bold", "sketch"]}
+  ],
+  "2205679463": [
+    {"id": "scallop_line", "name": "Scallop line", "category": "decor", "tags": ["line", "wave", "border", "doodle"]},
+    {"id": "arrow_right_outline", "name": "Arrow right", "category": "decor", "tags": ["arrow", "direction", "right", "doodle"]},
+    {"id": "question_mark", "name": "Question mark", "category": "symbols", "tags": ["question", "punctuation", "symbol", "doodle"]},
+    {"id": "exclamation_mark", "name": "Exclamation mark", "category": "symbols", "tags": ["exclamation", "punctuation", "symbol", "doodle"]},
+    {"id": "arrow_left_thin", "name": "Arrow left", "category": "decor", "tags": ["arrow", "direction", "left", "line"]},
+    {"id": "confetti_dots", "name": "Confetti dots", "category": "decor", "tags": ["dots", "confetti", "pattern", "decor"]},
+    {"id": "striped_heart", "name": "Striped heart", "category": "decor", "tags": ["heart", "striped", "love", "doodle"]},
+    {"id": "waving_flag", "name": "Waving flag", "category": "objects", "tags": ["flag", "banner", "object", "doodle"]},
+    {"id": "small_heart", "name": "Small heart", "category": "decor", "tags": ["heart", "love", "small", "doodle"]},
+    {"id": "scribble_heart", "name": "Scribble heart", "category": "decor", "tags": ["heart", "scribble", "love", "doodle"]},
+    {"id": "sparkle_burst", "name": "Sparkle burst", "category": "decor", "tags": ["burst", "sparkle", "celebration", "emphasis"]},
+    {"id": "loop_squiggle", "name": "Loop squiggle", "category": "decor", "tags": ["squiggle", "loop", "line", "doodle"]},
+    {"id": "hatched_circle", "name": "Hatched circle", "category": "decor", "tags": ["circle", "hatched", "shape", "doodle"]},
+    {"id": "tear_drops", "name": "Tear drops", "category": "nature", "tags": ["tears", "drops", "emotion", "doodle"]},
+    {"id": "speed_lines", "name": "Speed lines", "category": "decor", "tags": ["lines", "motion", "speed", "doodle"]},
+    {"id": "crown_jewel", "name": "Jewel crown", "category": "decor", "tags": ["crown", "royal", "celebration", "doodle"]},
+    {"id": "rainbow_clouds", "name": "Rainbow clouds", "category": "nature", "tags": ["rainbow", "clouds", "nature", "colorful"]},
+    {"id": "crown_classic", "name": "Classic crown", "category": "decor", "tags": ["crown", "royal", "celebration", "doodle"]},
+    {"id": "double_arrow", "name": "Double arrow", "category": "decor", "tags": ["arrow", "double", "direction", "doodle"]},
+    {"id": "crown_spiky", "name": "Spiky crown", "category": "decor", "tags": ["crown", "royal", "celebration", "doodle"]},
+    {"id": "arrow_curved_up", "name": "Curved arrow", "category": "decor", "tags": ["arrow", "curved", "direction", "doodle"]},
+    {"id": "speech_bubble", "name": "Speech bubble", "category": "reactions", "tags": ["speech", "bubble", "reaction", "doodle"]},
+    {"id": "three_speed_lines", "name": "Three speed lines", "category": "decor", "tags": ["lines", "motion", "speed", "doodle"]},
+    {"id": "sunburst_doodle", "name": "Sunburst", "category": "decor", "tags": ["sunburst", "rays", "emphasis", "doodle"]},
+    {"id": "pennant_banner", "name": "Pennant banner", "category": "objects", "tags": ["banner", "pennant", "object", "doodle"]},
+    {"id": "music_note_dots", "name": "Music note with dots", "category": "objects", "tags": ["music", "note", "sound", "doodle"]},
+    {"id": "hanging_flag", "name": "Hanging flag", "category": "objects", "tags": ["flag", "banner", "object", "doodle"]},
+    {"id": "crystal_gem", "name": "Crystal gem", "category": "objects", "tags": ["crystal", "gem", "object", "doodle"]},
+    {"id": "cloud_doodle", "name": "Cloud", "category": "nature", "tags": ["cloud", "nature", "sky", "doodle"]},
+    {"id": "sparkle_star_dot", "name": "Sparkle and dot", "category": "decor", "tags": ["sparkle", "star", "dot", "decor"]},
+    {"id": "sparkle_star", "name": "Sparkle star", "category": "decor", "tags": ["sparkle", "star", "decor", "celebration"]},
+    {"id": "heart_outline_dot", "name": "Heart with dot", "category": "decor", "tags": ["heart", "outline", "love", "doodle"]},
+    {"id": "scribble_heart_bold", "name": "Bold scribble heart", "category": "decor", "tags": ["heart", "scribble", "love", "bold"]},
+    {"id": "swirl_squiggle", "name": "Swirl squiggle", "category": "decor", "tags": ["squiggle", "swirl", "line", "doodle"]},
+    {"id": "heart_outline", "name": "Heart outline", "category": "decor", "tags": ["heart", "love", "outline", "doodle"]},
+    {"id": "arrow_right_simple", "name": "Simple right arrow", "category": "decor", "tags": ["arrow", "direction", "right", "line"]},
+    {"id": "music_note", "name": "Music note", "category": "objects", "tags": ["music", "note", "sound", "doodle"]},
+    {"id": "burst_lines", "name": "Burst lines", "category": "decor", "tags": ["burst", "lines", "emphasis", "decor"]},
+    {"id": "dash_dot", "name": "Dash and dot", "category": "decor", "tags": ["dash", "dot", "decor", "line"]}
+  ],
+  "2645288031": [
+    {"id": "scribble_oval", "name": "Scribble oval", "category": "decor", "tags": ["oval", "scribble", "shape", "doodle"]},
+    {"id": "speech_bubble_round", "name": "Round speech bubble", "category": "reactions", "tags": ["speech", "bubble", "reaction", "doodle"]},
+    {"id": "ringed_planet", "name": "Ringed planet", "category": "nature", "tags": ["planet", "saturn", "space", "doodle"]},
+    {"id": "scribble_spikes", "name": "Spiky scribble", "category": "decor", "tags": ["spikes", "scribble", "line", "doodle"]},
+    {"id": "idea_bolt", "name": "Idea bolt", "category": "objects", "tags": ["bulb", "lightning", "idea", "doodle"]},
+    {"id": "arrow_up_sketch", "name": "Sketch up arrow", "category": "decor", "tags": ["arrow", "up", "direction", "sketch"]},
+    {"id": "loop_squiggle_soft", "name": "Soft loop squiggle", "category": "decor", "tags": ["squiggle", "loop", "line", "doodle"]},
+    {"id": "crossed_circle", "name": "Crossed circle", "category": "symbols", "tags": ["crossed", "circle", "no", "symbol"]},
+    {"id": "daisy_flower", "name": "Daisy", "category": "nature", "tags": ["flower", "daisy", "nature", "doodle"]},
+    {"id": "squiggle_loops", "name": "Squiggle loops", "category": "decor", "tags": ["squiggle", "loops", "line", "doodle"]},
+    {"id": "three_line_burst", "name": "Three line burst", "category": "decor", "tags": ["burst", "lines", "speed", "decor"]},
+    {"id": "check_circle", "name": "Check circle", "category": "symbols", "tags": ["check", "done", "circle", "symbol"]},
+    {"id": "pennant_banner_sketch", "name": "Sketch pennant", "category": "objects", "tags": ["banner", "pennant", "object", "sketch"]},
+    {"id": "hashtag", "name": "Hashtag", "category": "symbols", "tags": ["hashtag", "symbol", "social", "doodle"]},
+    {"id": "moon_and_star", "name": "Moon and star", "category": "nature", "tags": ["moon", "star", "night", "nature"]},
+    {"id": "arrow_curved_left", "name": "Curved left arrow", "category": "decor", "tags": ["arrow", "left", "curved", "doodle"]},
+    {"id": "diamond_spark", "name": "Diamond spark", "category": "decor", "tags": ["spark", "diamond", "shine", "decor"]},
+    {"id": "sunburst_lines", "name": "Sunburst lines", "category": "decor", "tags": ["sunburst", "rays", "lines", "decor"]},
+    {"id": "scalloped_burst", "name": "Scalloped burst", "category": "decor", "tags": ["burst", "scallop", "emphasis", "doodle"]},
+    {"id": "heart_sketch", "name": "Sketch heart", "category": "decor", "tags": ["heart", "love", "sketch", "doodle"]},
+    {"id": "rainbow_arches", "name": "Rainbow arches", "category": "nature", "tags": ["rainbow", "arches", "nature", "doodle"]},
+    {"id": "cloud_fluff", "name": "Fluffy cloud", "category": "nature", "tags": ["cloud", "fluff", "sky", "doodle"]},
+    {"id": "plus_burst", "name": "Plus burst", "category": "decor", "tags": ["burst", "plus", "spark", "decor"]},
+    {"id": "diagonal_burst", "name": "Diagonal burst", "category": "decor", "tags": ["burst", "diagonal", "speed", "decor"]},
+    {"id": "loopy_line", "name": "Loopy line", "category": "decor", "tags": ["loops", "line", "squiggle", "decor"]},
+    {"id": "cloud_wisp", "name": "Wispy cloud", "category": "nature", "tags": ["cloud", "wisp", "sky", "doodle"]},
+    {"id": "five_point_star", "name": "Five point star", "category": "decor", "tags": ["star", "five_point", "doodle", "decor"]},
+    {"id": "crown_sketch", "name": "Sketch crown", "category": "decor", "tags": ["crown", "royal", "sketch", "doodle"]},
+    {"id": "flower_scribble", "name": "Scribble flower", "category": "nature", "tags": ["flower", "scribble", "nature", "doodle"]},
+    {"id": "paint_splash", "name": "Paint splash", "category": "nature", "tags": ["splash", "paint", "shape", "doodle"]},
+    {"id": "arrow_right_thin", "name": "Thin right arrow", "category": "decor", "tags": ["arrow", "right", "thin", "doodle"]},
+    {"id": "loop_scribble", "name": "Loop scribble", "category": "decor", "tags": ["loop", "scribble", "line", "doodle"]},
+    {"id": "swirl_arrow", "name": "Swirl arrow", "category": "decor", "tags": ["swirl", "arrow", "line", "doodle"]},
+    {"id": "zigzag_line", "name": "Zigzag line", "category": "decor", "tags": ["zigzag", "line", "energy", "doodle"]}
+  ]
+}

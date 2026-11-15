@@ -38,6 +38,8 @@ data class Overlay(
     val rotationDeg: Float = 0f,
     val label: LabelData? = null,
     val stickerId: String? = null,
+    /** ARGB tint for imported monochrome stickers; null uses the artwork's own colors. */
+    val tintArgb: Int? = null,
 )
 
 @Serializable

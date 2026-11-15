@@ -1,5 +1,6 @@
 package com.abufaisal.nutday.media
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -34,6 +35,7 @@ import com.abufaisal.nutday.domain.model.VideoQuality
 import com.abufaisal.nutday.domain.timing.StoryTimeline
 import com.abufaisal.nutday.domain.timing.TimingConfig
 import com.abufaisal.nutday.overlay.OverlayRenderer
+import com.abufaisal.nutday.stickers.ImportedStickerRepository
 import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -70,7 +72,10 @@ sealed interface ExportProgress {
  * pixel-consistent with the editor.
  */
 @OptIn(UnstableApi::class)
-class VideoExporter(private val context: Context) {
+class VideoExporter(
+    private val context: Context,
+    private val importedStickers: ImportedStickerRepository? = null,
+) {
 
     suspend fun export(
         request: ExportRequest,
@@ -87,8 +92,12 @@ class VideoExporter(private val context: Context) {
         val source = File(request.project.videoPath)
         check(source.exists()) { "Recorded video is missing" }
         val sourceHasAudio = hasAudioTrack(source)
+        importedStickers?.preload(request.project.overlays.mapNotNull { it.stickerId })
 
-        val renderer = OverlayRenderer(context)
+        val renderer = OverlayRenderer(
+            context = context,
+            importedProvider = importedStickers?.let { repository -> repository::cachedArtwork },
+        )
         renderer.setStory(
             timeline = timeline,
             overlays = request.project.overlays,
@@ -261,6 +270,7 @@ class VideoExporter(private val context: Context) {
      * a fresh texture.
      */
     @OptIn(UnstableApi::class)
+    @SuppressLint("UseKtx")
     private class CanvasOverlay(
         private val renderer: OverlayRenderer,
         private var sizePx: Int,

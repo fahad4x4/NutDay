@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <path d="M256,35 L310,185 L470,185 L340,278 L392,430 L256,342 L120,430 L172,278 L42,185 L202,185 Z" fill="#000000" fill-rule="evenodd"/>
+  <path id="reveal" class="reveal" d="M256,35 L310,185 L470,185 L340,278 L392,430 L256,342 L120,430 L172,278 L42,185 L202,185 Z" fill="none" stroke="none"/>
+</svg>

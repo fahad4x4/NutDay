@@ -1,0 +1,37 @@
+NUTDAY — THIRD-PARTY SOFTWARE NOTICES
+
+NutDay is an original application. It bundles the following open-source software and fonts.
+No third-party sticker artwork, icons, names or third-party app assets are included; all
+stickers and the app icon are original artwork drawn for NutDay.
+
+ANDROIDX / JETPACK LIBRARIES
+AndroidX Core, Activity, Lifecycle, Navigation, Compose, Room, DataStore, WorkManager,
+CameraX and Media3 (ExoPlayer, Transformer, Effect)
+Copyright The Android Open Source Project
+Licensed under the Apache License, Version 2.0.
+
+KOTLIN AND KOTLINX
+Kotlin, kotlinx.coroutines and kotlinx.serialization
+Copyright JetBrains s.r.o. and contributors
+Licensed under the Apache License, Version 2.0.
+
+HILT / DAGGER
+Copyright Google LLC
+Licensed under the Apache License, Version 2.0.
+
+COIL
+Copyright Coil Contributors
+Licensed under the Apache License, Version 2.0.
+
+LOTTIE
+Copyright Airbnb, Inc.
+Licensed under the Apache License, Version 2.0.
+
+FONTS (SIL OPEN FONT LICENSE 1.1)
+Anton — Copyright 2020 The Anton Project Authors
+Tajawal — Copyright 2018 The Tajawal Project Authors
+Caveat — Copyright 2014 The Caveat Project Authors
+
+The full SIL Open Font License 1.1 is reproduced below. The Apache License 2.0 is available
+at https://www.apache.org/licenses/LICENSE-2.0 and is included by reference for the AndroidX,
+Kotlin, Hilt, Coil and Lottie components above.

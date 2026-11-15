@@ -1,0 +1,11 @@
+# Python 3.14-compatible wheels used by the EPS -> sticker pack pipeline.
+lxml==6.1.3
+svgelements==1.9.6
+svgpathtools==1.8.0
+shapely==2.2.0
+numpy==2.5.4
+Pillow==13.0.0
+PyMuPDF==2.1
+cairosvg==2.9.1
+scikit-image==0.26.0
+PySquashfsImage==0.9.0

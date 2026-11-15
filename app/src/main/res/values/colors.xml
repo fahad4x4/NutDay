@@ -1,10 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="nutday_yellow">#F5C400</color>
-    <color name="nutday_sun">#FFD84D</color>
     <color name="nutday_ink">#17140D</color>
     <color name="nutday_background">#15130E</color>
-    <color name="nutday_surface">#211E16</color>
-    <color name="nutday_white">#FFF9EC</color>
-    <color name="transparent">#00000000</color>
 </resources>

@@ -13,3 +13,14 @@
 *.jks
 *.keystore
 local.properties
+
+# Licensed source artwork and generated sticker pack stay local only.
+/shutterstock/
+/stickerpack/
+/tools/work/
+/tools/.venv/
+
+__pycache__/
+*.pyc
+/dist/
+/tools/work/

@@ -1,0 +1,61 @@
+{
+  "2205679463": {
+    "dilation": 10,
+    "satellite_fraction": 0.04,
+    "satellite_keep": [
+      14,
+      18
+    ]
+  },
+  "2298034703": {
+    "dilation": 16,
+    "merge_all": true
+  },
+  "2473570975": {
+    "dilation": 14,
+    "grid": {
+      "cols": 3,
+      "rows": 1
+    }
+  },
+  "2479416043": {
+    "dilation": 16,
+    "merge_all": true
+  },
+  "2495995079": {
+    "dilation": 8
+  },
+  "2616865291": {
+    "dilation": 8
+  },
+  "2645288031": {
+    "dilation": 6,
+    "merge_boxes": [
+      [
+        [
+          2163,
+          419,
+          2268,
+          461
+        ],
+        [
+          2101,
+          440,
+          2208,
+          575
+        ]
+      ]
+    ]
+  },
+  "2696644307": {
+    "dilation": 12,
+    "merge_all": true
+  },
+  "2712261637": {
+    "dilation": 14,
+    "grid": {
+      "cols": 7,
+      "rows": 4
+    }
+  }
+}

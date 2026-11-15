@@ -14,16 +14,23 @@ import com.abufaisal.nutday.domain.timing.SegmentType
 import com.abufaisal.nutday.domain.timing.StoryTimeline
 import com.abufaisal.nutday.domain.timing.TimelineSegment
 import com.abufaisal.nutday.domain.timing.TimingConfig
+import com.abufaisal.nutday.stickers.ImportedStickerRenderer
+import com.abufaisal.nutday.stickers.ImportedStickerRepository
+import com.abufaisal.nutday.stickers.SvgArtwork
 
 /**
  * The one and only overlay compositor. It renders labels, stickers and the MADE WITH badge into
  * an android.graphics.Canvas. Compose preview, editor scrub and Media3 export all call this class
  * with the same story timeline, so what you see is what gets encoded.
  */
-class OverlayRenderer(context: Context) {
+class OverlayRenderer(
+    context: Context,
+    importedProvider: ((String) -> SvgArtwork?)? = null,
+) {
     private val fonts = FontProvider(context)
     private val labels = LabelRenderer(fonts)
     private val stickers = StickerRenderer(fonts)
+    private val imported = importedProvider?.let { ImportedStickerRenderer(it) }
     private val watermarkMadeWith = context.getString(R.string.watermark_made_with).uppercase()
     private val watermarkName = context.getString(R.string.app_name)
 
@@ -47,6 +54,7 @@ class OverlayRenderer(context: Context) {
     private var overlays: List<Overlay> = emptyList()
     private var storyDurationMs: Long = 0L
     private var watermarkEnabled: Boolean = true
+    private var reducedMotion: Boolean = false
     private var lastWidth = 0
     private var lastHeight = 0
 
@@ -55,11 +63,13 @@ class OverlayRenderer(context: Context) {
         overlays: List<Overlay>,
         storyDurationMs: Long = timeline?.durationMs ?: 0L,
         watermarkEnabled: Boolean = true,
+        reducedMotion: Boolean = false,
     ) {
         this.timeline = timeline
         this.overlays = overlays
         this.storyDurationMs = storyDurationMs
         this.watermarkEnabled = watermarkEnabled
+        this.reducedMotion = reducedMotion
     }
 
     fun invalidateOverlay(overlayId: String) {
@@ -164,24 +174,41 @@ class OverlayRenderer(context: Context) {
         allowExit: Boolean,
     ) {
         val isLast = shotIndex == (timeline?.shots?.size ?: 0) - 1
+        val effectiveStoryDuration = if (allowExit) {
+            storyDurationMs
+        } else if (isLast) {
+            shotDurationMs
+        } else {
+            0L
+        }
         val state = OverlayTiming.shotOverlayState(
             localTimeMs = localTimeMs,
             shotDurationMs = shotDurationMs,
             isLastShot = isLast,
-            storyDurationMs = if (allowExit) storyDurationMs else 0L,
+            storyDurationMs = effectiveStoryDuration,
             compositionTimeMs = compositionTimeMs,
         )
-        if (state.alpha <= 0.001f) return
-        val enter = OverlayTiming.enterScale(state.alpha)
-        val exitProgress = if (allowExit) state.exitProgress else 0f
+        val alpha = if (reducedMotion) 1f else state.alpha
+        if (alpha <= 0.001f) return
+        val enter = if (reducedMotion) 1f else OverlayTiming.enterScale(alpha)
+        val exitProgress = if (allowExit && !reducedMotion) state.exitProgress else 0f
         val exitOffset = exitProgress * TimingConfig.LABEL_EXIT_SLIDE_FRACTION
         for (overlay in overlays) {
             if (overlay.shotIndex != shotIndex) continue
             when (overlay.type) {
-                OverlayType.LABEL -> labels.draw(canvas, overlay, state.alpha, enter, exitOffset)
+                OverlayType.LABEL -> labels.draw(canvas, overlay, alpha, enter, exitOffset)
                 OverlayType.STICKER -> {
-                    val age = localTimeMs - TimingConfig.LABEL_ENTER_DELAY_MS
-                    stickers.draw(canvas, overlay, age.coerceAtLeast(0L), state.alpha)
+                    val age = if (reducedMotion) {
+                        10_000L
+                    } else {
+                        (localTimeMs - TimingConfig.LABEL_ENTER_DELAY_MS).coerceAtLeast(0L)
+                    }
+                    val stickerId = overlay.stickerId
+                    if (stickerId != null && stickerId.startsWith(ImportedStickerRepository.PREFIX)) {
+                        imported?.draw(canvas, overlay, age, alpha)
+                    } else {
+                        stickers.draw(canvas, overlay, age, alpha)
+                    }
                 }
             }
         }
@@ -217,7 +244,11 @@ class OverlayRenderer(context: Context) {
                 b[3] / DESIGN,
             )
         }
-        val size = STICKER_HIT_FRACTION * overlay.scale
+        val size = if (overlay.stickerId?.startsWith(ImportedStickerRepository.PREFIX) == true) {
+            IMPORTED_STICKER_HIT_FRACTION * overlay.scale
+        } else {
+            STICKER_HIT_FRACTION * overlay.scale
+        }
         return floatArrayOf(
             overlay.x - size / 2f,
             overlay.y - size / 2f,
@@ -229,5 +260,6 @@ class OverlayRenderer(context: Context) {
     companion object {
         const val DESIGN = 1080f
         private const val STICKER_HIT_FRACTION = 0.22f
+        private const val IMPORTED_STICKER_HIT_FRACTION = 0.26f
     }
 }

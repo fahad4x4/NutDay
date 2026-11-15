@@ -1,5 +1,6 @@
 package com.abufaisal.nutday.overlay
 
+import android.annotation.SuppressLint
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -18,6 +19,7 @@ import kotlin.math.max
  * and by the Media3 export. Layouts are built once per overlay/text and scaled with a canvas
  * transform, so steady-state drawing allocates nothing.
  */
+@SuppressLint("UseKtx")
 class LabelRenderer(private val fonts: FontProvider) {
     private val cache = HashMap<String, CachedLabel>()
     private val textPaint = android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG)
