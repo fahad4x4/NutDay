@@ -207,6 +207,7 @@ stickerpack/       local generated pack and REPORT.md (gitignored)
 ./gradlew :app:lintDebug          # configured with warningsAsErrors = true
 ./gradlew :app:assembleRelease
 ./gradlew :app:connectedDebugAndroidTest   # requires a device/emulator
+python3 -m unittest discover -s tools/tests   # offline pack classification tests
 ```
 
 - JVM tests cover timeline math, transition capping, overlay timing, watermark timing, sticker draw-on
