@@ -191,7 +191,7 @@ object OverlayTiming {
         }
         if (storyDurationMs <= 0) return startAlpha
         val endStart = storyDurationMs - TimingConfig.WATERMARK_END_VISIBLE_MS
-        if (compositionTimeMs < endStart) return 0f
+        if (compositionTimeMs < endStart) return startAlpha
         val fadeInEnd = endStart + TimingConfig.WATERMARK_END_FADE_IN_MS
         return if (compositionTimeMs < fadeInEnd) {
             ((compositionTimeMs - endStart).toFloat() /

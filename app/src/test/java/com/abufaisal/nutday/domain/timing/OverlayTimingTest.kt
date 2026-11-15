@@ -1,0 +1,96 @@
+package com.abufaisal.nutday.domain.timing
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OverlayTimingTest {
+
+    @Test
+    fun labelFadesAndPopsInAfterShotStart() {
+        val atZero = OverlayTiming.shotOverlayState(0, 3_000, false, 10_000, 0)
+        assertEquals(0f, atZero.alpha, 0.001f)
+        val entered = OverlayTiming.shotOverlayState(250, 3_000, false, 10_000, 250)
+        assertEquals(1f, entered.alpha, 0.001f)
+        assertTrue(OverlayTiming.enterScale(0f) < OverlayTiming.enterScale(1f))
+    }
+
+    @Test
+    fun labelExitsAfterTheShotEnds() {
+        val half = OverlayTiming.shotOverlayState(
+            localTimeMs = 3_000 + TimingConfig.LABEL_EXIT_MS / 2,
+            shotDurationMs = 3_000,
+            isLastShot = false,
+            storyDurationMs = 10_000,
+            compositionTimeMs = 3_125,
+        )
+        assertEquals(0.5f, half.alpha, 0.02f)
+        assertEquals(0.5f, half.exitProgress, 0.02f)
+        val finished = OverlayTiming.shotOverlayState(
+            localTimeMs = 3_000 + TimingConfig.LABEL_EXIT_MS,
+            shotDurationMs = 3_000,
+            isLastShot = false,
+            storyDurationMs = 10_000,
+            compositionTimeMs = 3_250,
+        )
+        assertEquals(0f, finished.alpha, 0.001f)
+    }
+
+    @Test
+    fun lastShotFadesOverFinalHalfSecond() {
+        val before = OverlayTiming.shotOverlayState(
+            localTimeMs = 2_400,
+            shotDurationMs = 3_000,
+            isLastShot = true,
+            storyDurationMs = 10_000,
+            compositionTimeMs = 9_400,
+        )
+        assertEquals(1f, before.alpha, 0.001f)
+        val midway = OverlayTiming.shotOverlayState(
+            localTimeMs = 2_750,
+            shotDurationMs = 3_000,
+            isLastShot = true,
+            storyDurationMs = 10_000,
+            compositionTimeMs = 9_750,
+        )
+        assertEquals(0.5f, midway.alpha, 0.02f)
+        val end = OverlayTiming.shotOverlayState(
+            localTimeMs = 3_000,
+            shotDurationMs = 3_000,
+            isLastShot = true,
+            storyDurationMs = 10_000,
+            compositionTimeMs = 10_000,
+        )
+        assertEquals(0f, end.alpha, 0.001f)
+    }
+
+    @Test
+    fun labelRotationIsStableAndInRange() {
+        val first = OverlayTiming.labelRotation("abc-123")
+        val second = OverlayTiming.labelRotation("abc-123")
+        assertEquals(first, second, 0f)
+        assertTrue(first in -TimingConfig.LABEL_ROTATION_RANGE_DEG..TimingConfig.LABEL_ROTATION_RANGE_DEG)
+        assertNotEquals(first, OverlayTiming.labelRotation("different"))
+    }
+
+    @Test
+    fun stickerDrawOnCompletesInConfiguredWindow() {
+        assertEquals(0f, OverlayTiming.stickerDrawOnProgress(0, 750), 0.001f)
+        assertEquals(0.5f, OverlayTiming.stickerDrawOnProgress(375, 750), 0.001f)
+        assertEquals(1f, OverlayTiming.stickerDrawOnProgress(750, 750), 0.001f)
+        assertEquals(1f, OverlayTiming.stickerDrawOnProgress(5_000, 750), 0.001f)
+    }
+
+    @Test
+    fun watermarkShowsAtStartAndEndOnly() {
+        val duration = 12_000L
+        assertEquals(1f, OverlayTiming.watermarkAlpha(0, duration), 0.001f)
+        assertEquals(0f, OverlayTiming.watermarkAlpha(700, duration), 0.001f)
+        assertEquals(0f, OverlayTiming.watermarkAlpha(8_000, duration), 0.001f)
+        assertEquals(0f, OverlayTiming.watermarkAlpha(9_500, duration), 0.001f)
+        assertEquals(0.5f, OverlayTiming.watermarkAlpha(9_600, duration), 0.02f)
+        assertEquals(1f, OverlayTiming.watermarkAlpha(11_000, duration), 0.001f)
+        assertEquals(1f, OverlayTiming.watermarkAlpha(12_000, duration), 0.001f)
+    }
+}

@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NutDay</string>
+    <string name="watermark_made_with" translatable="false">MADE WITH</string>
     <string name="credit_line">NutDay — designed and developed by AbuFaisal</string>
 
     <!-- Home -->
@@ -202,4 +203,30 @@
     <string name="error_storage">Not enough storage</string>
     <string name="error_no_video">The recorded video is missing.</string>
     <string name="error_video_playback">This video cannot be played.</string>
+
+    <!-- Sticker names -->
+    <string name="sticker_name_disco_ball">Disco ball</string>
+    <string name="sticker_name_coffee">Coffee cup</string>
+    <string name="sticker_name_burst">Pop burst</string>
+    <string name="sticker_name_thumbs_up">Thumbs up</string>
+    <string name="sticker_name_yeppee">Yeppee</string>
+    <string name="sticker_name_bunny_ears">Bunny ears</string>
+    <string name="sticker_name_mustache">Mustache</string>
+    <string name="sticker_name_googly_eyes">Googly eyes</string>
+    <string name="sticker_name_dinosaur">Dino</string>
+    <string name="sticker_name_stars">Stars</string>
+    <string name="sticker_name_hearts">Hearts</string>
+    <string name="sticker_name_arrows">Arrow</string>
+    <string name="sticker_name_speech_burst">Speech burst</string>
+    <string name="sticker_name_sparkles">Sparkles</string>
+    <string name="sticker_name_crown">Crown</string>
+    <string name="sticker_name_sunglasses">Sunglasses</string>
+    <string name="sticker_name_clock">Clock</string>
+    <string name="sticker_name_wow">Wow</string>
+    <string name="sticker_name_rainbow">Rainbow</string>
+    <string name="sticker_name_flower">Flower</string>
+    <string name="sticker_name_lightning">Lightning</string>
+    <string name="sticker_name_smile">Smiley</string>
+    <string name="sticker_name_balloons">Balloons</string>
+    <string name="sticker_name_party_popper">Party popper</string>
 </resources>
