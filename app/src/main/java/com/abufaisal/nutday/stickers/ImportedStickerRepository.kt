@@ -85,9 +85,9 @@ class ImportedStickerRepository @Inject constructor(
         }
     }
 
-    suspend fun ensureArtwork(id: String): SvgArtwork? {
-        artworkCache[id]?.let { return it }
-        return artworkMutex.withLock {
+    suspend fun ensureArtwork(id: String): SvgArtwork? = withContext(Dispatchers.IO) {
+        artworkCache[id]?.let { return@withContext it }
+        artworkMutex.withLock {
             artworkCache[id]?.let { return@withLock it }
             val sticker = sticker(id) ?: return@withLock null
             val cached = readDiskCache(sticker)
@@ -109,7 +109,7 @@ class ImportedStickerRepository @Inject constructor(
         }
     }
 
-    suspend fun preload(ids: Collection<String>) {
+    suspend fun preload(ids: Collection<String>) = withContext(Dispatchers.IO) {
         ids.filter { it.startsWith(PREFIX) }
             .map { it.removePrefix(PREFIX) }
             .distinct()

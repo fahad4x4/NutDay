@@ -80,10 +80,8 @@ class VideoExporter(
     suspend fun export(
         request: ExportRequest,
         onProgress: (ExportProgress) -> Unit = {},
-    ): ExportOutcome = withContext(Dispatchers.Main.immediate) {
+    ): ExportOutcome {
         val output = File(request.outputPath)
-        output.parentFile?.mkdirs()
-        if (output.exists()) output.delete()
         val timeline = StoryTimeline.fromMarkers(
             markers = request.project.markersMs,
             recordingDurationMs = request.project.videoDurationMs,
@@ -91,8 +89,16 @@ class VideoExporter(
         check(timeline.durationMs > 0) { "Nothing to export" }
         val source = File(request.project.videoPath)
         check(source.exists()) { "Recorded video is missing" }
-        val sourceHasAudio = hasAudioTrack(source)
-        importedStickers?.preload(request.project.overlays.mapNotNull { it.stickerId })
+
+        // Blocking I/O (file setup, media probing, sticker artwork loading) runs off the main thread.
+        val sourceHasAudio = withContext(Dispatchers.IO) {
+            output.parentFile?.mkdirs()
+            if (output.exists()) output.delete()
+            hasAudioTrack(source)
+        }
+        withContext(Dispatchers.IO) {
+            importedStickers?.preload(request.project.overlays.mapNotNull { it.stickerId })
+        }
 
         val renderer = OverlayRenderer(
             context = context,
@@ -153,69 +159,77 @@ class VideoExporter(
 
         val completion = CompletableDeferred<ExportOutcome>()
         var completed = false
-        val listener = object : Transformer.Listener {
-            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
-                if (completed) return
-                completed = true
-                val metadata = readMetadata(output)
-                completion.complete(
-                    ExportOutcome(
-                        outputPath = output.absolutePath,
-                        durationMs = metadata?.durationMs ?: exportResult.approximateDurationMs,
-                        width = metadata?.width ?: request.quality.sizePx,
-                        height = metadata?.height ?: request.quality.sizePx,
-                        fileSizeBytes = output.length(),
-                        hasAudio = metadata?.hasAudio ?: (request.keepAudio && sourceHasAudio),
-                    ),
-                )
-            }
 
-            override fun onError(
-                composition: Composition,
-                exportResult: ExportResult,
-                exportException: ExportException,
-            ) {
-                if (completed) return
-                completed = true
-                completion.completeExceptionally(exportException)
-            }
-        }
-
-        val transformerBuilder = Transformer.Builder(context)
-            .setVideoMimeType(TimingConfig.EXPORT_VIDEO_MIME)
-            .setLooper(Looper.getMainLooper())
-            .setEncoderFactory(encoderFactory)
-            .addListener(listener)
-        if (request.keepAudio && sourceHasAudio) {
-            transformerBuilder.setAudioMimeType(TimingConfig.EXPORT_AUDIO_MIME)
-        }
-        val transformer = transformerBuilder.build()
-
-        val progressJob = launch {
-            val holder = ProgressHolder()
-            while (!completion.isCompleted) {
-                val state = transformer.getProgress(holder)
-                if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
-                    onProgress(ExportProgress.Rendering(holder.progress.coerceIn(0, 100)))
+        // Transformer start and listener delivery stay on the main looper; only the blocking
+        // metadata read is dispatched to IO.
+        return withContext(Dispatchers.Main.immediate) {
+            val exportScope = this
+            val listener = object : Transformer.Listener {
+                override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                    if (completed) return
+                    completed = true
+                    exportScope.launch {
+                        val metadata = withContext(Dispatchers.IO) { readMetadata(output) }
+                        completion.complete(
+                            ExportOutcome(
+                                outputPath = output.absolutePath,
+                                durationMs = metadata?.durationMs ?: exportResult.approximateDurationMs,
+                                width = metadata?.width ?: request.quality.sizePx,
+                                height = metadata?.height ?: request.quality.sizePx,
+                                fileSizeBytes = output.length(),
+                                hasAudio = metadata?.hasAudio ?: (request.keepAudio && sourceHasAudio),
+                            ),
+                        )
+                    }
                 }
-                delay(180)
-            }
-        }
 
-        try {
-            transformer.start(composition, output.absolutePath)
-            onProgress(ExportProgress.Rendering(0))
-            val result = completion.await()
-            ensureActive()
-            onProgress(ExportProgress.Finalizing)
-            result
-        } catch (throwable: Throwable) {
-            if (!completed) transformer.cancel()
-            if (output.exists()) output.delete()
-            throw throwable
-        } finally {
-            progressJob.cancel()
-            renderer.clearCaches()
+                override fun onError(
+                    composition: Composition,
+                    exportResult: ExportResult,
+                    exportException: ExportException,
+                ) {
+                    if (completed) return
+                    completed = true
+                    completion.completeExceptionally(exportException)
+                }
+            }
+
+            val transformerBuilder = Transformer.Builder(context)
+                .setVideoMimeType(TimingConfig.EXPORT_VIDEO_MIME)
+                .setLooper(Looper.getMainLooper())
+                .setEncoderFactory(encoderFactory)
+                .addListener(listener)
+            if (request.keepAudio && sourceHasAudio) {
+                transformerBuilder.setAudioMimeType(TimingConfig.EXPORT_AUDIO_MIME)
+            }
+            val transformer = transformerBuilder.build()
+
+            val progressJob = launch {
+                val holder = ProgressHolder()
+                while (!completion.isCompleted) {
+                    val state = transformer.getProgress(holder)
+                    if (state == Transformer.PROGRESS_STATE_AVAILABLE) {
+                        onProgress(ExportProgress.Rendering(holder.progress.coerceIn(0, 100)))
+                    }
+                    delay(180)
+                }
+            }
+
+            try {
+                transformer.start(composition, output.absolutePath)
+                onProgress(ExportProgress.Rendering(0))
+                val result = completion.await()
+                ensureActive()
+                onProgress(ExportProgress.Finalizing)
+                result
+            } catch (throwable: Throwable) {
+                if (!completed) transformer.cancel()
+                if (output.exists()) output.delete()
+                throw throwable
+            } finally {
+                progressJob.cancel()
+                renderer.clearCaches()
+            }
         }
     }
 
