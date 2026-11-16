@@ -32,7 +32,7 @@ class ProjectRepository @Inject constructor(
     private val projectDao: ProjectDao,
     private val exportDao: ExportDao,
     private val storage: ProjectStorage,
-) {
+) : OverlaySaver {
     private val json = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true
@@ -74,7 +74,7 @@ class ProjectRepository @Inject constructor(
         return projectDao.insert(entity)
     }
 
-    suspend fun saveOverlays(id: Long, overlays: List<Overlay>): Boolean {
+    override suspend fun saveOverlays(id: Long, overlays: List<Overlay>): Boolean {
         val entity = projectDao.getById(id) ?: return false
         projectDao.update(
             entity.copy(
