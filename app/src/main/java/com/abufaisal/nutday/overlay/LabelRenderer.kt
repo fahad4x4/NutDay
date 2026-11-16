@@ -12,6 +12,7 @@ import com.abufaisal.nutday.domain.model.LabelFont
 import com.abufaisal.nutday.domain.model.LabelStyle
 import com.abufaisal.nutday.domain.model.Overlay
 import com.abufaisal.nutday.domain.timing.OverlayTiming
+import com.abufaisal.nutday.domain.timing.TimingConfig
 import kotlin.math.max
 
 /**
@@ -54,7 +55,8 @@ class LabelRenderer(private val fonts: FontProvider) {
     }
 
     private fun build(id: String, label: LabelData): CachedLabel {
-        val textSize = DESIGN * BASE_TEXT_FRACTION * label.fontSize.coerceIn(0.55f, 2.2f)
+        val textSize = DESIGN * TimingConfig.LABEL_BASE_TEXT_FRACTION *
+            label.fontSize.coerceIn(0.55f, 2.2f)
         val paint = android.text.TextPaint(android.text.TextPaint.ANTI_ALIAS_FLAG).apply {
             typeface = typefaceFor(label.font)
             this.textSize = textSize
@@ -62,7 +64,7 @@ class LabelRenderer(private val fonts: FontProvider) {
             isSubpixelText = true
             letterSpacing = if (label.font == LabelFont.LATIN) 0.02f else 0f
         }
-        val maxWidth = (DESIGN * 0.78f).toInt().coerceAtLeast(1)
+        val maxWidth = (DESIGN * TimingConfig.LABEL_MAX_WIDTH_FRACTION).toInt().coerceAtLeast(1)
         val layout = android.text.StaticLayout.Builder.obtain(
             label.text.ifBlank { " " },
             0,
@@ -79,10 +81,11 @@ class LabelRenderer(private val fonts: FontProvider) {
         for (line in 0 until layout.lineCount) {
             width = max(width, layout.getLineWidth(line))
         }
-        val padX = textSize * 0.34f
-        val padY = textSize * 0.18f
+        val padX = textSize * TimingConfig.LABEL_PAD_X_FRACTION
+        // The box height is derived from the font size rather than the font's own metrics so every
+        // bundled font (Anton, Tajawal, Caveat) produces the same caption height on screen.
+        val boxHeight = textSize * TimingConfig.LABEL_BOX_HEIGHT_FACTOR
         val boxWidth = width + padX * 2f
-        val boxHeight = layout.height + padY * 2f
         return CachedLabel(
             label = label,
             layout = layout,
@@ -93,7 +96,7 @@ class LabelRenderer(private val fonts: FontProvider) {
         )
     }
 
-    fun draw(canvas: Canvas, overlay: Overlay, alpha: Float, enterScale: Float, exitOffset: Float) {
+    fun draw(canvas: Canvas, overlay: Overlay, alpha: Float, enterScale: Float) {
         if (alpha <= 0.001f) return
         val label = overlay.label ?: LabelData()
         val cached = getOrCreate(overlay)
@@ -103,7 +106,7 @@ class LabelRenderer(private val fonts: FontProvider) {
         boxPaint.color = background
         postPaint.color = background
 
-        val centerX = overlay.x * DESIGN + exitOffset * DESIGN
+        val centerX = overlay.x * DESIGN
         val centerY = overlay.y * DESIGN
         val overallScale = overlay.scale.coerceIn(0.35f, 3.5f) * enterScale
         val rotation = cached.rotation + overlay.rotationDeg
@@ -162,7 +165,10 @@ class LabelRenderer(private val fonts: FontProvider) {
 
     private fun drawLayout(canvas: Canvas, cached: CachedLabel, target: android.graphics.RectF) {
         canvas.save()
-        canvas.translate(target.left + (target.width() - cached.layout.width) / 2f, target.top)
+        canvas.translate(
+            target.left + (target.width() - cached.layout.width) / 2f,
+            target.top + (target.height() - cached.layout.height) / 2f,
+        )
         cached.layout.draw(canvas)
         canvas.restore()
     }
@@ -196,6 +202,5 @@ class LabelRenderer(private val fonts: FontProvider) {
 
     companion object {
         const val DESIGN = 1080f
-        private const val BASE_TEXT_FRACTION = 0.064f
     }
 }

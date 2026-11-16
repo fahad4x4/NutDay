@@ -146,7 +146,7 @@ object OverlayTiming {
     ): OverlayState {
         val enterStart = TimingConfig.LABEL_ENTER_DELAY_MS
         val enterEnd = enterStart + TimingConfig.LABEL_ENTER_MS
-        val enterAlpha = when {
+        val enterProgress = when {
             localTimeMs <= enterStart -> 0f
             localTimeMs >= enterEnd -> 1f
             else -> (localTimeMs - enterStart).toFloat() / TimingConfig.LABEL_ENTER_MS
@@ -157,21 +157,30 @@ object OverlayTiming {
             if (compositionTimeMs >= fadeStart) {
                 val fade = ((storyDurationMs - compositionTimeMs).toFloat() /
                     TimingConfig.LAST_SHOT_FADE_MS).coerceIn(0f, 1f)
-                return OverlayState(alpha = fade, exitProgress = 0f)
+                return OverlayState(alpha = fade, enterProgress = 1f, exitProgress = 0f)
             }
         }
 
         val exitStart = shotDurationMs
-        val exitEnd = exitStart + TimingConfig.LABEL_EXIT_MS
         if (localTimeMs >= exitStart) {
             val progress = ((localTimeMs - exitStart).toFloat() /
                 TimingConfig.LABEL_EXIT_MS).coerceIn(0f, 1f)
-            return OverlayState(alpha = (1f - progress) * enterAlpha, exitProgress = progress)
+            // In-place fade: no translation and no extra scaling while leaving.
+            return OverlayState(
+                alpha = (1f - progress) * enterProgress,
+                enterProgress = 1f,
+                exitProgress = progress,
+            )
         }
-        return OverlayState(alpha = enterAlpha, exitProgress = 0f)
+        return OverlayState(alpha = enterProgress, enterProgress = enterProgress, exitProgress = 0f)
     }
 
-    fun enterScale(alpha: Float): Float = 0.82f + 0.18f * alpha
+    /** Scale is driven by the entrance only, so an exiting label fades at its final size. */
+    fun enterScale(enterProgress: Float): Float {
+        val p = enterProgress.coerceIn(0f, 1f)
+        return TimingConfig.LABEL_ENTER_SCALE_FROM +
+            (1f - TimingConfig.LABEL_ENTER_SCALE_FROM) * p
+    }
 
     /**
      * Layout rotation is deterministic per overlay so a preview does not jitter between frames.
@@ -213,5 +222,6 @@ object OverlayTiming {
 
 data class OverlayState(
     val alpha: Float,
+    val enterProgress: Float,
     val exitProgress: Float,
 )

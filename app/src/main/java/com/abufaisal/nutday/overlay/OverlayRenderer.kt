@@ -190,13 +190,11 @@ class OverlayRenderer(
         )
         val alpha = if (reducedMotion) 1f else state.alpha
         if (alpha <= 0.001f) return
-        val enter = if (reducedMotion) 1f else OverlayTiming.enterScale(alpha)
-        val exitProgress = if (allowExit && !reducedMotion) state.exitProgress else 0f
-        val exitOffset = exitProgress * TimingConfig.LABEL_EXIT_SLIDE_FRACTION
+        val enter = if (reducedMotion) 1f else OverlayTiming.enterScale(state.enterProgress)
         for (overlay in overlays) {
             if (overlay.shotIndex != shotIndex) continue
             when (overlay.type) {
-                OverlayType.LABEL -> labels.draw(canvas, overlay, alpha, enter, exitOffset)
+                OverlayType.LABEL -> labels.draw(canvas, overlay, alpha, enter)
                 OverlayType.STICKER -> {
                     val age = if (reducedMotion) {
                         10_000L

@@ -37,11 +37,30 @@ object TimingConfig {
     /** The last shot's overlays fade out during this final window. */
     const val LAST_SHOT_FADE_MS = 500L
 
-    const val LABEL_ENTER_DELAY_MS = 100L
-    const val LABEL_ENTER_MS = 150L
-    const val LABEL_EXIT_MS = 250L
-    const val LABEL_EXIT_SLIDE_FRACTION = 0.18f
+    const val LABEL_ENTER_DELAY_MS = 0L
+
+    /** Fade + scale entrance measured from the reference captions (~0.45 s). */
+    const val LABEL_ENTER_MS = 450L
+    const val LABEL_ENTER_SCALE_FROM = 0.92f
+
+    /** In-place fade out; the reference never slides or shrinks a caption on exit (~0.35 s). */
+    const val LABEL_EXIT_MS = 350L
     const val LABEL_ROTATION_RANGE_DEG = 3f
+
+    /**
+     * Caption metrics, all relative to the 1080-unit design space.
+     *
+     * A single-line label is [LABEL_BASE_TEXT_FRACTION] x [LABEL_BOX_HEIGHT_FACTOR] of the design
+     * square tall, i.e. ~13.5% of the frame height like the reference captions.
+     * Padding is expressed against the font size: 0.29 x textSize is ~0.40 x cap height (vertical)
+     * and 0.34 x textSize is ~0.47 x cap height (horizontal), which is the measured proportion:
+     * the reference boxes are slightly taller than they are wide per glyph.
+     */
+    const val LABEL_BASE_TEXT_FRACTION = 0.0794f
+    const val LABEL_BOX_HEIGHT_FACTOR = 1.70f
+    const val LABEL_PAD_X_FRACTION = 0.34f
+    const val LABEL_PAD_Y_FRACTION = 0.29f
+    const val LABEL_MAX_WIDTH_FRACTION = 0.78f
 
     const val STICKER_DRAW_ON_MIN_MS = 500L
     const val STICKER_DRAW_ON_MAX_MS = 1_000L
