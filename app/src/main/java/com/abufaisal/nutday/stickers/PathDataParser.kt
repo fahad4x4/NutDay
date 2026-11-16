@@ -124,7 +124,8 @@ object SvgPathDataParser {
         var command = ' '
 
         fun hasNumber(): Boolean = index < tokens.size && tokens[index].firstOrNull()?.isLetter() == false
-        fun nextNumber(): Float {
+        fun nextNumber(): Float? {
+            if (!hasNumber()) return null
             val value = tokens[index].toFloat()
             index++
             return value
@@ -152,9 +153,8 @@ object SvgPathDataParser {
             val relative = command.isLowerCase()
             when (command.uppercaseChar()) {
                 'M' -> {
-                    if (!hasNumber()) continue
-                    var x = nextNumber()
-                    var y = nextNumber()
+                    var x = nextNumber() ?: continue
+                    var y = nextNumber() ?: continue
                     if (relative) {
                         x += currentX
                         y += currentY
@@ -172,9 +172,9 @@ object SvgPathDataParser {
                     previousCommand = 'M'
                 }
                 'L' -> {
-                    while (hasNumber()) {
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             x += currentX
                             y += currentY
@@ -190,8 +190,8 @@ object SvgPathDataParser {
                     previousCommand = 'L'
                 }
                 'H' -> {
-                    while (hasNumber()) {
-                        var x = nextNumber()
+                    while (true) {
+                        var x = nextNumber() ?: break
                         if (relative) x += currentX
                         commands += PathCommand.LineTo(x, currentY)
                         currentX = x
@@ -201,8 +201,8 @@ object SvgPathDataParser {
                     previousCommand = 'H'
                 }
                 'V' -> {
-                    while (hasNumber()) {
-                        var y = nextNumber()
+                    while (true) {
+                        var y = nextNumber() ?: break
                         if (relative) y += currentY
                         commands += PathCommand.LineTo(currentX, y)
                         currentY = y
@@ -212,13 +212,13 @@ object SvgPathDataParser {
                     previousCommand = 'V'
                 }
                 'C' -> {
-                    while (hasNumber()) {
-                        var x1 = nextNumber()
-                        var y1 = nextNumber()
-                        var x2 = nextNumber()
-                        var y2 = nextNumber()
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        var x1 = nextNumber() ?: break
+                        var y1 = nextNumber() ?: break
+                        var x2 = nextNumber() ?: break
+                        var y2 = nextNumber() ?: break
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             x1 += currentX; y1 += currentY
                             x2 += currentX; y2 += currentY
@@ -229,11 +229,11 @@ object SvgPathDataParser {
                     previousCommand = 'C'
                 }
                 'S' -> {
-                    while (hasNumber()) {
-                        var x2 = nextNumber()
-                        var y2 = nextNumber()
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        var x2 = nextNumber() ?: break
+                        var y2 = nextNumber() ?: break
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             x2 += currentX; y2 += currentY
                             x += currentX; y += currentY
@@ -246,11 +246,11 @@ object SvgPathDataParser {
                     previousCommand = 'S'
                 }
                 'Q' -> {
-                    while (hasNumber()) {
-                        var qx = nextNumber()
-                        var qy = nextNumber()
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        var qx = nextNumber() ?: break
+                        var qy = nextNumber() ?: break
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             qx += currentX; qy += currentY
                             x += currentX; y += currentY
@@ -270,9 +270,9 @@ object SvgPathDataParser {
                     previousCommand = 'Q'
                 }
                 'T' -> {
-                    while (hasNumber()) {
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             x += currentX; y += currentY
                         }
@@ -291,14 +291,14 @@ object SvgPathDataParser {
                     previousCommand = 'T'
                 }
                 'A' -> {
-                    while (hasNumber()) {
-                        val rx = abs(nextNumber())
-                        val ry = abs(nextNumber())
-                        val rotation = nextNumber()
-                        val largeArc = nextNumber() != 0f
-                        val sweep = nextNumber() != 0f
-                        var x = nextNumber()
-                        var y = nextNumber()
+                    while (true) {
+                        val rx = abs(nextNumber() ?: break)
+                        val ry = abs(nextNumber() ?: break)
+                        val rotation = nextNumber() ?: break
+                        val largeArc = (nextNumber() ?: break) != 0f
+                        val sweep = (nextNumber() ?: break) != 0f
+                        var x = nextNumber() ?: break
+                        var y = nextNumber() ?: break
                         if (relative) {
                             x += currentX; y += currentY
                         }

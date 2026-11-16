@@ -82,4 +82,27 @@ class SvgPathDataParserTest {
         assertEquals("outline-fill", manifest.stickers[0].stickerClass)
         assertEquals(listOf("star"), manifest.stickers[0].tags)
     }
+
+    @Test
+    fun truncatedMoveDoesNotThrow() {
+        assertEquals(emptyList<PathCommand>(), SvgPathDataParser.parse("M10"))
+    }
+
+    @Test
+    fun truncatedCubicDoesNotThrow() {
+        assertEquals(emptyList<PathCommand>(), SvgPathDataParser.parse("C 1 2 3"))
+    }
+
+    @Test
+    fun truncatedArcDoesNotThrow() {
+        assertEquals(emptyList<PathCommand>(), SvgPathDataParser.parse("A 5 5 0 0"))
+    }
+
+    @Test
+    fun truncatedCommandKeepsEarlierCommands() {
+        assertEquals(
+            listOf(PathCommand.MoveTo(0f, 0f)),
+            SvgPathDataParser.parse("M0,0 C 1 2 3"),
+        )
+    }
 }

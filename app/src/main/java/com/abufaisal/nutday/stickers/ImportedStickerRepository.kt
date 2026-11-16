@@ -238,21 +238,49 @@ class ImportedStickerRepository @Inject constructor(
     }
 
     private fun copyDocumentTree(source: DocumentFile, destination: File) {
-        if (source.isDirectory) {
-            destination.mkdirs()
-            source.listFiles().forEach { child ->
+        var totalBytes = 0L
+        var totalFiles = 0
+
+        fun copyDir(dir: DocumentFile, dest: File, depth: Int) {
+            if (depth > MAX_IMPORT_DEPTH) throw IllegalArgumentException("Sticker pack folder is too deep")
+            if (!dir.isDirectory) return
+            dest.mkdirs()
+            dir.listFiles().forEach { child ->
                 val name = child.name ?: return@forEach
                 if (name.contains('/') || name == "..") return@forEach
-                val target = File(destination, name)
+                val target = File(dest, name)
                 if (child.isDirectory) {
-                    copyDocumentTree(child, target)
-                } else {
+                    copyDir(child, target, depth + 1)
+                } else if (isPackFile(name)) {
+                    totalFiles++
+                    if (totalFiles > MAX_IMPORT_FILES) {
+                        throw IllegalArgumentException("Sticker pack has too many files")
+                    }
                     context.contentResolver.openInputStream(child.uri)?.use { input ->
-                        target.outputStream().use { output -> input.copyTo(output) }
+                        target.outputStream().use { output ->
+                            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read <= 0) break
+                                totalBytes += read
+                                if (totalBytes > MAX_IMPORT_BYTES) {
+                                    throw IllegalArgumentException("Sticker pack is too large")
+                                }
+                                output.write(buffer, 0, read)
+                            }
+                        }
                     }
                 }
             }
         }
+
+        copyDir(source, destination, 0)
+    }
+
+    private fun isPackFile(name: String): Boolean {
+        val dot = name.lastIndexOf('.')
+        if (dot <= 0 || dot == name.length - 1) return false
+        return name.substring(dot + 1).lowercase() in PACK_FILE_EXTENSIONS
     }
 
     private fun cacheFile(id: String): File = File(cacheDir, "$id.bin")
@@ -396,5 +424,8 @@ class ImportedStickerRepository @Inject constructor(
         const val PREFIX = "imp:"
         private const val TAG = "ImportedStickers"
         private const val MAX_IMPORT_BYTES = 200L * 1024L * 1024L
+        private const val MAX_IMPORT_FILES = 5_000
+        private const val MAX_IMPORT_DEPTH = 32
+        private val PACK_FILE_EXTENSIONS = setOf("svg", "json", "png", "jpg", "jpeg", "webp", "gif", "bmp")
     }
 }
