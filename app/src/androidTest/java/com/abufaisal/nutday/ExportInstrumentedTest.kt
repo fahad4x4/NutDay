@@ -4,6 +4,7 @@ import android.content.Context
 import android.media.MediaMetadataRetriever
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.abufaisal.nutday.domain.model.LabelData
 import com.abufaisal.nutday.domain.model.LabelStyle
 import com.abufaisal.nutday.domain.model.Overlay
@@ -29,7 +30,7 @@ class ExportInstrumentedTest {
     fun exportsSquareMp4WithExpectedDuration() = runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         val source = File(context.cacheDir, "spike_source.mp4")
-        context.assets.open("sample_story.mp4").use { input ->
+        InstrumentationRegistry.getInstrumentation().context.assets.open("sample_story.mp4").use { input ->
             source.outputStream().use { output -> input.copyTo(output) }
         }
         val project = Project(

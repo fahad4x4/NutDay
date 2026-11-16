@@ -17,7 +17,8 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class StickerImportInstrumentedTest {
     @Test
-    fun importsZipPackAndParsesArtwork() = runBlocking {
+    fun importsZipPackAndParsesArtwork() {
+        runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
         val zip = File(context.cacheDir, "test_sticker_pack.zip")
         ZipOutputStream(zip.outputStream()).use { output ->
@@ -57,6 +58,7 @@ class StickerImportInstrumentedTest {
         val cached = repository.ensureArtwork("test_star")
         assertNotNull(cached)
         assertTrue(cached!!.shapes.isNotEmpty())
-        zip.delete()
+            zip.delete()
+        }
     }
 }

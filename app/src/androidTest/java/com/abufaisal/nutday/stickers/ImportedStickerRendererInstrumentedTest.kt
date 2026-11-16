@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.abufaisal.nutday.domain.model.Overlay
 import com.abufaisal.nutday.domain.model.OverlayType
 import com.abufaisal.nutday.overlay.OverlayRenderer
@@ -21,7 +22,7 @@ class ImportedStickerRendererInstrumentedTest {
 
     private fun loadAsset(name: String, kind: String): SvgArtwork {
         val svg = File(context.cacheDir, name)
-        context.assets.open("stickers/$name").use { input ->
+        InstrumentationRegistry.getInstrumentation().context.assets.open("stickers/$name").use { input ->
             svg.outputStream().use { output -> input.copyTo(output) }
         }
         val sticker = PackSticker(
@@ -41,6 +42,7 @@ class ImportedStickerRendererInstrumentedTest {
     private fun render(artwork: SvgArtwork, ageMs: Long): Bitmap {
         val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(512f / OverlayRenderer.DESIGN, 512f / OverlayRenderer.DESIGN)
         val renderer = ImportedStickerRenderer { artwork }
         renderer.draw(
             canvas,
