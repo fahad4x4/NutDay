@@ -70,7 +70,6 @@ import coil3.compose.AsyncImage
 import com.abufaisal.nutday.R
 import com.abufaisal.nutday.domain.model.Project
 import com.abufaisal.nutday.domain.model.ProjectStatus
-import com.abufaisal.nutday.ui.theme.BrandDark
 import com.abufaisal.nutday.ui.theme.BrandInk
 import com.abufaisal.nutday.ui.theme.BrandYellow
 import com.abufaisal.nutday.ui.theme.Dimens
@@ -99,7 +98,7 @@ fun HomeScreen(
     }
 
     Scaffold(
-        containerColor = BrandDark,
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { padding ->
@@ -180,7 +179,7 @@ private fun HomeHeader(onCreate: () -> Unit, onSettings: () -> Unit, count: Int)
             Text(
                 text = stringResource(R.string.app_name),
                 style = MaterialTheme.typography.displayMedium,
-                color = BrandYellow,
+                color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onSettings, modifier = Modifier.size(Dimens.MinTouchTarget)) {
@@ -390,7 +389,7 @@ private fun CreditFooter() {
             modifier = Modifier
                 .width(36.dp)
                 .height(2.dp)
-                .background(BrandYellow.copy(alpha = 0.5f)),
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
         )
         Spacer(Modifier.height(12.dp))
         Text(

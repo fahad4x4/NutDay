@@ -18,6 +18,8 @@ import com.abufaisal.nutday.ui.export.ExportScreen
 import com.abufaisal.nutday.ui.export.ResultDestination
 import com.abufaisal.nutday.ui.home.HomeScreen
 import com.abufaisal.nutday.ui.settings.SettingsScreen
+import com.abufaisal.nutday.ui.theme.NutDayTheme
+import com.abufaisal.nutday.domain.model.ThemeMode
 
 @Composable
 fun NutDayNavHost(modifier: Modifier = Modifier) {
@@ -39,14 +41,16 @@ fun NutDayNavHost(modifier: Modifier = Modifier) {
             )
         }
         composable<CaptureRoute> {
-            CaptureScreen(
-                onOpenEditor = { projectId ->
-                    navController.navigate(EditorRoute(projectId)) {
-                        popUpTo<CaptureRoute> { inclusive = true }
-                    }
-                },
-                onClose = { navController.popBackStack() },
-            )
+            NutDayTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
+                CaptureScreen(
+                    onOpenEditor = { projectId ->
+                        navController.navigate(EditorRoute(projectId)) {
+                            popUpTo<CaptureRoute> { inclusive = true }
+                        }
+                    },
+                    onClose = { navController.popBackStack() },
+                )
+            }
         }
         composable<EditorRoute> {
             EditorScreen(
