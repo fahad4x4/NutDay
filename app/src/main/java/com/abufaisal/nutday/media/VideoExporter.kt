@@ -224,7 +224,7 @@ class VideoExporter(
                 result
             } catch (throwable: Throwable) {
                 if (!completed) transformer.cancel()
-                if (output.exists()) output.delete()
+                if (!completed && output.exists()) output.delete()
                 throw throwable
             } finally {
                 progressJob.cancel()
@@ -300,12 +300,13 @@ class VideoExporter(
             if (videoSize.width > 0 && videoSize.height > 0 &&
                 (videoSize.width != bitmap.width || videoSize.height != bitmap.height)
             ) {
-                bitmap.recycle()
-                bitmap = android.graphics.Bitmap.createBitmap(
+                // Create the new bitmap before swapping so the GL thread never sees a recycled one.
+                val newBitmap = android.graphics.Bitmap.createBitmap(
                     videoSize.width,
                     videoSize.height,
                     android.graphics.Bitmap.Config.ARGB_8888,
                 )
+                bitmap = newBitmap
                 canvas.setBitmap(bitmap)
             }
         }

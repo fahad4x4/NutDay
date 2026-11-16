@@ -19,7 +19,6 @@ import kotlinx.coroutines.launch
 data class HomeUiState(
     val projects: List<Project> = emptyList(),
     val loading: Boolean = true,
-    val deletingId: Long? = null,
 )
 
 sealed interface HomeEvent {
@@ -43,11 +42,17 @@ class HomeViewModel @Inject constructor(
     )
 
     fun delete(project: Project) {
-        local.update { it.copy(deletingId = project.id) }
         viewModelScope.launch {
-            repository.deleteProject(project.id)
-            local.update { it.copy(deletingId = null) }
-            _events.send(HomeEvent.Message(com.abufaisal.nutday.R.string.story_deleted))
+            val deleted = runCatching { repository.deleteProject(project.id) }.isSuccess
+            _events.send(
+                HomeEvent.Message(
+                    if (deleted) {
+                        com.abufaisal.nutday.R.string.story_deleted
+                    } else {
+                        com.abufaisal.nutday.R.string.error_generic
+                    },
+                ),
+            )
         }
     }
 }

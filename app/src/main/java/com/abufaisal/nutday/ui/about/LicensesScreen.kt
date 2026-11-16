@@ -18,7 +18,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -26,18 +27,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.abufaisal.nutday.R
 import com.abufaisal.nutday.ui.theme.Dimens
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val fallback = stringResource(R.string.licenses_not_available)
-    val notices = remember(fallback) {
-        runCatching {
-            val ofl = context.assets.open("licenses/OFL.txt").bufferedReader().use { it.readText() }
-            val thirdParty = context.assets.open("licenses/THIRD_PARTY_NOTICES.txt")
-                .bufferedReader().use { it.readText() }
-            "$thirdParty\n\n$ofl"
-        }.getOrElse { fallback }
+    val notices by produceState(initialValue = fallback, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val ofl = context.assets.open("licenses/OFL.txt").bufferedReader().use { it.readText() }
+                val thirdParty = context.assets.open("licenses/THIRD_PARTY_NOTICES.txt")
+                    .bufferedReader().use { it.readText() }
+                "$thirdParty\n\n$ofl"
+            }.getOrElse { fallback }
+        }
     }
     Column(
         modifier = Modifier

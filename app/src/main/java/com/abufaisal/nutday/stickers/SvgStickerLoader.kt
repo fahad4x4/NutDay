@@ -233,28 +233,39 @@ class SvgStickerLoader {
             if (trimmed.startsWith("#")) {
                 val hex = trimmed.substring(1)
                 return when (hex.length) {
-                    3 -> Color.rgb(
-                        hex[0].digitToInt(16) * 17,
-                        hex[1].digitToInt(16) * 17,
-                        hex[2].digitToInt(16) * 17,
-                    )
-                    6 -> Color.rgb(
-                        hex.substring(0, 2).toInt(16),
-                        hex.substring(2, 4).toInt(16),
-                        hex.substring(4, 6).toInt(16),
-                    )
-                    8 -> Color.argb(
-                        hex.substring(0, 2).toInt(16),
-                        hex.substring(2, 4).toInt(16),
-                        hex.substring(4, 6).toInt(16),
-                        hex.substring(6, 8).toInt(16),
-                    )
+                    3 -> {
+                        val r = hex[0].digitToIntOrNull(16) ?: return null
+                        val g = hex[1].digitToIntOrNull(16) ?: return null
+                        val b = hex[2].digitToIntOrNull(16) ?: return null
+                        Color.rgb(r * 17, g * 17, b * 17)
+                    }
+                    6 -> {
+                        val r = hex.substring(0, 2).toIntOrNull(16) ?: return null
+                        val g = hex.substring(2, 4).toIntOrNull(16) ?: return null
+                        val b = hex.substring(4, 6).toIntOrNull(16) ?: return null
+                        Color.rgb(r, g, b)
+                    }
+                    8 -> {
+                        val a = hex.substring(0, 2).toIntOrNull(16) ?: return null
+                        val r = hex.substring(2, 4).toIntOrNull(16) ?: return null
+                        val g = hex.substring(4, 6).toIntOrNull(16) ?: return null
+                        val b = hex.substring(6, 8).toIntOrNull(16) ?: return null
+                        Color.argb(a, r, g, b)
+                    }
                     else -> null
                 }
             }
             if (trimmed.startsWith("rgb")) {
-                val parts = Regex("\\d+").findAll(trimmed).map { it.value.toInt() }.toList()
-                if (parts.size >= 3) return Color.rgb(parts[0], parts[1], parts[2])
+                val parts = Regex("\\d+").findAll(trimmed)
+                    .mapNotNull { it.value.toIntOrNull() }
+                    .toList()
+                if (parts.size >= 3) {
+                    return Color.rgb(
+                        parts[0].coerceIn(0, 255),
+                        parts[1].coerceIn(0, 255),
+                        parts[2].coerceIn(0, 255),
+                    )
+                }
             }
             return when (trimmed) {
                 "black" -> Color.BLACK

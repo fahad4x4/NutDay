@@ -117,6 +117,7 @@ fun CaptureScreen(
         }
     }
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
+    var hasRequestedPermissions by rememberSaveable { mutableStateOf(false) }
     val flashAlpha = remember { Animatable(0f) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -124,9 +125,10 @@ fun CaptureScreen(
     ) { result ->
         val camera = result[Manifest.permission.CAMERA] == true
         val mic = result[Manifest.permission.RECORD_AUDIO] == true
-        val permanentlyDenied = !camera && activity?.shouldShowRequestPermissionRationale(
-            Manifest.permission.CAMERA,
-        ) == false
+        val permanentlyDenied = !camera && hasRequestedPermissions &&
+            activity?.shouldShowRequestPermissionRationale(
+                Manifest.permission.CAMERA,
+            ) == false
         viewModel.onPermissionsChecked(camera, mic, permanentlyDenied)
     }
 
@@ -200,6 +202,7 @@ fun CaptureScreen(
                 PermissionGate(
                     permanentlyDenied = state.permanentlyDenied,
                     onAllow = {
+                        hasRequestedPermissions = true
                         permissionLauncher.launch(
                             arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO),
                         )

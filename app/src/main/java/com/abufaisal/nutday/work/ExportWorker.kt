@@ -54,8 +54,8 @@ class ExportWorker @AssistedInject constructor(
             )
         }
         val output = storage.newExportFile()
-        setForeground(createForegroundInfo(0))
         return try {
+            setForeground(createForegroundInfo(0))
             val outcome = exporter.export(
                 ExportRequest(
                     project = project,
@@ -127,6 +127,8 @@ class ExportWorker @AssistedInject constructor(
             .setProgress(100, progress.coerceIn(0, 100), false)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
+        // FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING is API 35+. On API 34 the manifest-declared
+        // type (mediaProcessing) applies instead; verify FGS behavior on an Android 14 device.
         return if (Build.VERSION.SDK_INT >= 35) {
             ForegroundInfo(
                 NOTIFICATION_ID,

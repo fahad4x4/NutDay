@@ -140,8 +140,7 @@ class CaptureViewModel @Inject constructor(
         lifecycleOwner = null
         if (_state.value.phase != CapturePhase.RECORDING &&
             _state.value.phase != CapturePhase.STARTING &&
-            _state.value.phase != CapturePhase.FINALIZING &&
-            _state.value.phase != CapturePhase.SAVING
+            _state.value.phase != CapturePhase.FINALIZING
         ) {
             cameraController.release()
         }
@@ -270,6 +269,12 @@ class CaptureViewModel @Inject constructor(
         ticker = null
         _state.update { it.copy(phase = CapturePhase.FINALIZING, isFinalizing = true) }
         cameraController.stopRecording()
+        viewModelScope.launch {
+            delay(FINALIZE_TIMEOUT_MS)
+            if (_state.value.phase == CapturePhase.FINALIZING) {
+                onCameraFailure(CameraEvent.Failure("Recording finalize timed out"))
+            }
+        }
     }
 
     fun discard() {
@@ -336,6 +341,7 @@ class CaptureViewModel @Inject constructor(
     }
 
     private fun onRecordingFinalized(event: CameraEvent.Finalized) {
+        if (_state.value.phase != CapturePhase.FINALIZING) return
         recordingFile = event.file
         if (pendingDiscard) {
             cleanupFile()
@@ -424,5 +430,9 @@ class CaptureViewModel @Inject constructor(
     override fun onCleared() {
         ticker?.cancel()
         cameraController.release()
+    }
+
+    private companion object {
+        const val FINALIZE_TIMEOUT_MS = 5_000L
     }
 }
