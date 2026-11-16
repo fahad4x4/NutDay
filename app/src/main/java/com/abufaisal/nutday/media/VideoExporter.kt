@@ -172,14 +172,17 @@ class VideoExporter(
                     if (completed) return
                     completed = true
                     exportScope.launch {
-                        val metadata = withContext(Dispatchers.IO) { readMetadata(output) }
+                        // Both the metadata probe and the file stat touch the disk.
+                        val (metadata, fileSizeBytes) = withContext(Dispatchers.IO) {
+                            readMetadata(output) to output.length()
+                        }
                         completion.complete(
                             ExportOutcome(
                                 outputPath = output.absolutePath,
                                 durationMs = metadata?.durationMs ?: exportResult.approximateDurationMs,
                                 width = metadata?.width ?: request.quality.sizePx,
                                 height = metadata?.height ?: request.quality.sizePx,
-                                fileSizeBytes = output.length(),
+                                fileSizeBytes = fileSizeBytes,
                                 hasAudio = metadata?.hasAudio ?: (request.keepAudio && sourceHasAudio),
                             ),
                         )
