@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.toRoute
 import com.abufaisal.nutday.ui.about.AboutScreen
 import com.abufaisal.nutday.ui.about.LicensesScreen
 import com.abufaisal.nutday.ui.capture.CaptureScreen
@@ -60,8 +59,7 @@ fun NutDayNavHost(modifier: Modifier = Modifier) {
                 },
             )
         }
-        composable<ExportRoute> { backStackEntry ->
-            val route = backStackEntry.toRoute<ExportRoute>()
+        composable<ExportRoute> {
             ExportScreen(
                 onOpenResult = { projectId, _ ->
                     navController.navigate(ResultRoute(projectId)) {

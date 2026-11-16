@@ -131,6 +131,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -183,7 +184,28 @@ fun EditorScreen(
     val reducedMotion = !ValueAnimator.areAnimatorsEnabled()
 
     DisposableEffect(player) {
-        onDispose { player.release() }
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                positionMs = player.currentPosition.coerceAtLeast(0L)
+            }
+
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int,
+            ) {
+                positionMs = newPosition.positionMs.coerceAtLeast(0L)
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            player.release()
+        }
     }
 
     val shot = state.selectedShotWindow
@@ -209,10 +231,11 @@ fun EditorScreen(
         onDispose { player.pause() }
     }
 
-    LaunchedEffect(player) {
-        while (isActive) {
+    // Player.Listener (above) drives isPlaying and discrete position changes; this lightweight
+    // poll only runs while playing so the scrubber keeps moving without a constant 33 ms loop.
+    LaunchedEffect(player, isPlaying) {
+        while (isActive && isPlaying) {
             positionMs = player.currentPosition.coerceAtLeast(0L)
-            isPlaying = player.isPlaying
             delay(33)
         }
     }
