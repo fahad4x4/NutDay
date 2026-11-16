@@ -46,15 +46,6 @@
             </intent-filter>
         </activity>
 
-        <receiver
-            android:name=".stickers.ImportStickersReceiver"
-            android:exported="true"
-            tools:ignore="ExportedReceiver">
-            <intent-filter>
-                <action android:name="com.abufaisal.nutday.IMPORT_STICKERS" />
-            </intent-filter>
-        </receiver>
-
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

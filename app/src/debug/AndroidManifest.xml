@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Debug-only receiver for adb-triggered sticker-pack import.
+         android.permission.DUMP is a signature|privileged permission held by shell/adb, so only
+         the shell (adb) or the system can invoke it; third-party apps cannot. -->
+    <application>
+        <receiver
+            android:name=".stickers.ImportStickersReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            tools:ignore="ExportedReceiver">
+            <intent-filter>
+                <action android:name="com.abufaisal.nutday.IMPORT_STICKERS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
