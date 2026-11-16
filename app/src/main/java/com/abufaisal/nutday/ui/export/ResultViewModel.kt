@@ -22,13 +22,18 @@ class ResultViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     repository: ProjectRepository,
 ) : ViewModel() {
-    private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
+    private val projectId: Long? = savedStateHandle["projectId"]
     private val _state = MutableStateFlow(ResultUiState())
     val state: StateFlow<ResultUiState> = _state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            val project = repository.getProject(projectId)
+            val id = projectId
+            if (id == null) {
+                _state.update { it.copy(loading = false) }
+                return@launch
+            }
+            val project = repository.getProject(id)
             _state.update {
                 it.copy(loading = false, path = project?.lastExportPath)
             }

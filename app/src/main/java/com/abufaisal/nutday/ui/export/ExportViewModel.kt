@@ -45,19 +45,24 @@ class ExportViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val settingsRepository: SettingsRepository,
 ) : ViewModel() {
-    private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
+    private val projectId: Long? = savedStateHandle["projectId"]
     private val _state = MutableStateFlow(ExportUiState())
     val state: StateFlow<ExportUiState> = _state.asStateFlow()
     private val _events = Channel<ExportEvent>(Channel.BUFFERED)
     val events = _events.receiveAsFlow()
     private val workManager = WorkManager.getInstance(context)
-    private val uniqueName = ExportWorker.uniqueName(projectId)
+    private val uniqueName = projectId?.let(ExportWorker::uniqueName)
     private var started = false
     private var navigated = false
 
     init {
         viewModelScope.launch {
-            val project = repository.getProject(projectId)
+            val id = projectId
+            if (id == null) {
+                _state.update { it.copy(phase = ExportPhase.FAILED, errorRes = R.string.error_no_video) }
+                return@launch
+            }
+            val project = repository.getProject(id)
             _state.update { it.copy(project = project) }
             if (project == null) {
                 _state.update { it.copy(phase = ExportPhase.FAILED, errorRes = R.string.error_no_video) }
@@ -68,7 +73,7 @@ class ExportViewModel @Inject constructor(
                 started = true
                 ExportWorker.enqueue(
                     context = context,
-                    projectId = projectId,
+                    projectId = id,
                     quality = settings.quality,
                     keepAudio = settings.keepAudio,
                     watermark = settings.watermarkEnabled,
@@ -79,6 +84,7 @@ class ExportViewModel @Inject constructor(
     }
 
     fun retry() {
+        val id = projectId ?: return
         if (_state.value.project == null) return
         viewModelScope.launch {
             val settings = settingsRepository.settings.first()
@@ -86,7 +92,7 @@ class ExportViewModel @Inject constructor(
             _state.update { it.copy(phase = ExportPhase.RUNNING, progress = 0, errorRes = null) }
             ExportWorker.enqueue(
                 context = context,
-                projectId = projectId,
+                projectId = id,
                 quality = settings.quality,
                 keepAudio = settings.keepAudio,
                 watermark = settings.watermarkEnabled,
@@ -95,12 +101,15 @@ class ExportViewModel @Inject constructor(
     }
 
     fun cancel() {
-        ExportWorker.cancel(context, projectId)
+        val id = projectId ?: return
+        ExportWorker.cancel(context, id)
         _state.update { it.copy(phase = ExportPhase.CANCELLED) }
     }
 
     private suspend fun collectWork() {
-        workManager.getWorkInfosForUniqueWorkFlow(uniqueName).collect { infos ->
+        val name = uniqueName ?: return
+        val id = projectId ?: return
+        workManager.getWorkInfosForUniqueWorkFlow(name).collect { infos ->
             val info = infos.firstOrNull() ?: return@collect
             when (info.state) {
                 WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED, WorkInfo.State.RUNNING -> {
@@ -124,7 +133,7 @@ class ExportViewModel @Inject constructor(
                         )
                     }
                     if (path != null) {
-                        _events.send(ExportEvent.OpenResult(projectId, path))
+                        _events.send(ExportEvent.OpenResult(id, path))
                     } else {
                         _state.update {
                             it.copy(phase = ExportPhase.FAILED, errorRes = R.string.export_failed_body)

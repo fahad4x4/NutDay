@@ -77,7 +77,12 @@ class CameraController @Inject constructor(
         if (recording != null) return
         currentFacing = facing
         audioEnabled = withAudio
-        val cameraProvider = provider ?: ProcessCameraProvider.getInstance(context).await().also {
+        val cameraProvider = provider ?: runCatching {
+            ProcessCameraProvider.getInstance(context).await()
+        }.getOrElse { throwable ->
+            _events.tryEmit(CameraEvent.Failure("Camera unavailable", throwable))
+            return
+        }.also {
             provider = it
         }
         val selector = if (facing == CameraFacing.FRONT) {
@@ -128,31 +133,36 @@ class CameraController @Inject constructor(
         ) {
             pending = runCatching { pending.withAudioEnabled() }.getOrElse { pending }
         }
-        recording = pending.start(mainExecutor) { event ->
-            when (event) {
-                is VideoRecordEvent.Start -> _events.tryEmit(CameraEvent.RecordingStarted)
-                is VideoRecordEvent.Finalize -> {
-                    recording = null
-                    val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000L
-                    if (event.hasError()) {
-                        _events.tryEmit(
-                            CameraEvent.Failure(
-                                "Recording stopped with error ${event.error}",
-                                event.cause,
-                            ),
-                        )
-                    } else {
-                        _events.tryEmit(
-                            CameraEvent.Finalized(
-                                file = file,
-                                durationMs = durationMs,
-                                hasAudio = audioEnabled,
-                            ),
-                        )
+        recording = runCatching {
+            pending.start(mainExecutor) { event ->
+                when (event) {
+                    is VideoRecordEvent.Start -> _events.tryEmit(CameraEvent.RecordingStarted)
+                    is VideoRecordEvent.Finalize -> {
+                        recording = null
+                        val durationMs = event.recordingStats.recordedDurationNanos / 1_000_000L
+                        if (event.hasError()) {
+                            _events.tryEmit(
+                                CameraEvent.Failure(
+                                    "Recording stopped with error ${event.error}",
+                                    event.cause,
+                                ),
+                            )
+                        } else {
+                            _events.tryEmit(
+                                CameraEvent.Finalized(
+                                    file = file,
+                                    durationMs = durationMs,
+                                    hasAudio = audioEnabled,
+                                ),
+                            )
+                        }
                     }
+                    else -> Unit
                 }
-                else -> Unit
             }
+        }.getOrElse { throwable ->
+            _events.tryEmit(CameraEvent.Failure("Failed to start recording", throwable))
+            null
         }
     }
 

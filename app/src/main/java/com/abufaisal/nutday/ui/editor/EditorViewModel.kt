@@ -78,7 +78,7 @@ class EditorViewModel @Inject constructor(
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
     private val defaultLabelText = appContext.getString(R.string.label_default_text)
-    private val projectId: Long = checkNotNull(savedStateHandle["projectId"])
+    private val projectId: Long? = savedStateHandle["projectId"]
     private val _state = MutableStateFlow(EditorUiState())
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
     private val _events = Channel<EditorEvent>(Channel.BUFFERED)
@@ -164,7 +164,14 @@ class EditorViewModel @Inject constructor(
 
     private fun load() {
         viewModelScope.launch {
-            val project = repository.getProject(projectId)
+            val id = projectId
+            if (id == null) {
+                _state.update {
+                    it.copy(loading = false, errorRes = R.string.editor_missing_project)
+                }
+                return@launch
+            }
+            val project = repository.getProject(id)
             if (project == null) {
                 _state.update {
                     it.copy(loading = false, errorRes = R.string.editor_missing_project)
