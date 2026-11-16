@@ -15,18 +15,19 @@ class StoryTimelineTest {
         assertEquals(4_500L, timeline.shots[1].startMs)
         assertEquals(7_500L, timeline.shots[1].endMs)
         assertEquals(8_500L, timeline.shots[2].startMs)
-        assertEquals(11_500L, timeline.shots[2].endMs)
+        // The last shot also keeps the post-roll.
+        assertEquals(9_000L + TimingConfig.SHOT_HOLD_MS + TimingConfig.POST_ROLL_MS, timeline.shots[2].endMs)
     }
 
     @Test
     fun compositionStartsAtZeroAndConcatenatesShotsAndTransitions() {
         val timeline = StoryTimeline.fromMarkers(listOf(1_000, 5_000, 9_000), 13_000)
-        assertEquals(11_000L, timeline.durationMs)
+        assertEquals(11_700L, timeline.durationMs)
         assertEquals(0L, timeline.shots[0].compositionStartMs)
         assertEquals(3_000L, timeline.shots[0].compositionEndMs)
         assertEquals(4_000L, timeline.shots[1].compositionStartMs)
         assertEquals(8_000L, timeline.shots[2].compositionStartMs)
-        assertEquals(11_000L, timeline.compositionEndOfShot(2))
+        assertEquals(11_700L, timeline.compositionEndOfShot(2))
     }
 
     @Test
@@ -81,5 +82,31 @@ class StoryTimelineTest {
             TimingConfig.MAX_RECORDING_MS,
         )
         assertTrue(timeline.durationMs <= TimingConfig.MAX_RECORDING_MS)
+    }
+
+    @Test
+    fun postRollOnlyExtendsTheLastShot() {
+        val markers = listOf(500L, 5_600L, 10_700L)
+        val withoutPostRoll = StoryTimeline.fromMarkers(markers, 13_200L)
+        val withPostRoll = StoryTimeline.fromMarkers(markers, 13_900L)
+        assertEquals(0L, withPostRoll.shots[0].endMs - withoutPostRoll.shots[0].endMs)
+        assertEquals(0L, withPostRoll.shots[1].endMs - withoutPostRoll.shots[1].endMs)
+        assertEquals(
+            TimingConfig.POST_ROLL_MS,
+            withPostRoll.shots[2].endMs - withoutPostRoll.shots[2].endMs,
+        )
+    }
+
+    @Test
+    fun fullCooldownCadenceProducesFourteenSecondStory() {
+        val preRoll = TimingConfig.SHOT_PRE_ROLL_MS
+        val cadence = TimingConfig.SHUTTER_COOLDOWN_MS
+        val markers = listOf(preRoll, preRoll + cadence, preRoll + 2 * cadence)
+        val recordingMs = markers.last() + TimingConfig.SHOT_HOLD_MS + TimingConfig.POST_ROLL_MS
+        val timeline = StoryTimeline.fromMarkers(markers, recordingMs)
+
+        assertEquals(14_000.0, timeline.durationMs.toDouble(), 200.0)
+        assertEquals(3, timeline.shots.size)
+        assertTrue(timeline.segments.any { it.type == SegmentType.TRANSITION })
     }
 }

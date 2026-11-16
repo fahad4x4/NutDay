@@ -63,9 +63,15 @@ data class StoryTimeline(
 
     companion object {
         private fun rawShotWindows(markers: List<Long>, recordingDurationMs: Long): List<ShotWindow> {
-            return markers.sorted().take(TimingConfig.SHOT_COUNT).mapIndexed { index, marker ->
+            val sorted = markers.sorted().take(TimingConfig.SHOT_COUNT)
+            return sorted.mapIndexed { index, marker ->
                 val start = (marker - TimingConfig.SHOT_PRE_ROLL_MS).coerceIn(0L, recordingDurationMs)
-                val end = (marker + TimingConfig.SHOT_HOLD_MS).coerceIn(start, recordingDurationMs)
+                val tail = if (index == sorted.lastIndex) {
+                    TimingConfig.SHOT_HOLD_MS + TimingConfig.POST_ROLL_MS
+                } else {
+                    TimingConfig.SHOT_HOLD_MS
+                }
+                val end = (marker + tail).coerceIn(start, recordingDurationMs)
                 ShotWindow(index, marker, start, end)
             }
         }

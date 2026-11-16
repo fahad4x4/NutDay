@@ -205,7 +205,10 @@ class CaptureViewModel @Inject constructor(
         _state.update {
             it.copy(
                 phase = CapturePhase.RECORDING,
-                markers = listOf(0L),
+                // The first shot keeps SHOT_PRE_ROLL_MS of footage before its marked moment so the
+                // story opens on real footage like the reference app, and so a full-cadence capture
+                // composes to ~14 s (pre-roll + 2 x cooldown + hold + post-roll).
+                markers = listOf(TimingConfig.SHOT_PRE_ROLL_MS),
                 elapsedMs = 0L,
                 cooldownRemainingMs = TimingConfig.SHUTTER_COOLDOWN_MS,
             )
@@ -244,7 +247,8 @@ class CaptureViewModel @Inject constructor(
                 }
                 _state.update { it.copy(elapsedMs = elapsed, cooldownRemainingMs = cooldown) }
                 if (current.markers.size >= 3 &&
-                    elapsed >= current.markers.last() + TimingConfig.SHOT_HOLD_MS
+                    elapsed >= current.markers.last() + TimingConfig.SHOT_HOLD_MS +
+                    TimingConfig.POST_ROLL_MS
                 ) {
                     stopAndFinalize()
                     break

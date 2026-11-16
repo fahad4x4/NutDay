@@ -16,8 +16,14 @@ object TimingConfig {
     /** Footage kept after the shutter tap. */
     const val SHOT_HOLD_MS = 2_500L
 
-    /** Minimum time between shutter taps. The ring on the shutter counts this down. */
-    const val SHUTTER_COOLDOWN_MS = 4_000L
+    /** Extra footage kept after the last shot so the story lands on its target length. */
+    const val POST_ROLL_MS = 700L
+
+    /**
+     * Minimum time between shutter taps. The ring on the shutter counts this down.
+     * 5.1 s matches the reference cadence: 2.5 s of held shot plus ~2.1 s of real travel.
+     */
+    const val SHUTTER_COOLDOWN_MS = 5_100L
 
     /** A transition is real footage, but never longer than this. */
     const val TRANSITION_MAX_MS = 3_500L
