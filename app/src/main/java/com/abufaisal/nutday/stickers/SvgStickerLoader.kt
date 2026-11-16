@@ -41,9 +41,12 @@ class SvgStickerLoader {
     fun load(id: String, file: File, sticker: PackSticker): SvgArtwork {
         val factory = DocumentBuilderFactory.newInstance().apply {
             isNamespaceAware = true
-            setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-            setFeature("http://xml.org/sax/features/external-general-entities", false)
-            setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+            // These hardening features are unsupported by Android's built-in XML parser, which
+            // throws ParserConfigurationException; Android's parser is already XXE-safe by default,
+            // so ignore unsupported features rather than failing to load the SVG.
+            runCatching { setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+            runCatching { setFeature("http://xml.org/sax/features/external-general-entities", false) }
+            runCatching { setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
         }
         val document = file.inputStream().use { factory.newDocumentBuilder().parse(it) }
         val root = document.documentElement

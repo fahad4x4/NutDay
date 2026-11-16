@@ -127,13 +127,13 @@ class ExportWorker @AssistedInject constructor(
             .setProgress(100, progress.coerceIn(0, 100), false)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .build()
-        // FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING is API 35+. On API 34 the manifest-declared
-        // type (mediaProcessing) applies instead; verify FGS behavior on an Android 14 device.
-        return if (Build.VERSION.SDK_INT >= 35) {
+        // mediaProcessing is API 35+ only, so use dataSync (available since API 29) on Android 14
+        // (API 34) to satisfy the targetSdk 34+ foreground-service-type requirement.
+        return if (Build.VERSION.SDK_INT >= 34) {
             ForegroundInfo(
                 NOTIFICATION_ID,
                 notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
             )
         } else {
             ForegroundInfo(NOTIFICATION_ID, notification)
