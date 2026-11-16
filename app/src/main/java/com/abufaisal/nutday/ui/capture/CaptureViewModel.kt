@@ -66,7 +66,7 @@ class CaptureViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val storage: ProjectStorage,
     private val settingsRepository: SettingsRepository,
-    private val cameraPaths: com.abufaisal.nutday.media.CameraPathExtractor,
+    private val cameraPaths: com.abufaisal.nutday.media.CameraPathAnalyzer,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CaptureUiState())
@@ -380,20 +380,9 @@ class CaptureViewModel @Inject constructor(
                 resetAfterRecording()
                 _events.trySend(CaptureEvent.Message(R.string.error_generic))
             } else {
-                // Measure the camera translation in the background: the editor opens immediately and
-                // picks the path up as soon as it lands, so overlays start tracking a few seconds in.
-                viewModelScope.launch {
-                    val startedAt = SystemClock.elapsedRealtime()
-                    runCatching {
-                        cameraPaths.extract(event.file)?.let { path ->
-                            repository.saveCameraPath(id, path)
-                        }
-                    }.onFailure { Log.w(TAG, "Camera path unavailable", it) }
-                    Log.i(
-                        TAG,
-                        "Camera path analysis took ${SystemClock.elapsedRealtime() - startedAt} ms",
-                    )
-                }
+                // Analysis runs on an application-scoped worker because this ViewModel is cleared
+                // when the capture destination is popped on the way to the editor.
+                cameraPaths.enqueue(id, event.file)
                 _events.trySend(CaptureEvent.OpenEditor(id))
             }
         }
