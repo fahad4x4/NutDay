@@ -32,6 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -57,6 +58,8 @@ data class EditorUiState(
     val stickerTintArgb: Int = Color.WHITE,
     val stickerPreviewKey: String? = null,
     val artworkRevision: Int = 0,
+    /** Global camera-tracking setting; overlays also carry their own override. */
+    val cameraTrackingEnabled: Boolean = true,
 ) {
     val selectedOverlay: Overlay? get() = overlays.firstOrNull { it.id == selectedOverlayId }
     val selectedShotWindow get() = timeline?.shots?.getOrNull(selectedShot)
@@ -74,6 +77,7 @@ class EditorViewModel @Inject constructor(
     private val autoSaver: ProjectAutoSaver,
     private val importedStickers: ImportedStickerRepository,
     private val stickerUsage: StickerUsageRepository,
+    private val settingsRepository: com.abufaisal.nutday.data.settings.SettingsRepository,
     @ApplicationContext appContext: Context,
     savedStateHandle: androidx.lifecycle.SavedStateHandle,
 ) : ViewModel() {
@@ -92,6 +96,11 @@ class EditorViewModel @Inject constructor(
     init {
         load()
         refreshStickers()
+        viewModelScope.launch {
+            settingsRepository.settings.collect { settings ->
+                _state.update { it.copy(cameraTrackingEnabled = settings.trackCamera) }
+            }
+        }
         viewModelScope.launch {
             importedStickers.artworkVersion.collect { version ->
                 _state.update { it.copy(artworkRevision = version) }
@@ -117,6 +126,20 @@ class EditorViewModel @Inject constructor(
 
     fun setStickerTint(argb: Int) {
         _state.update { it.copy(stickerTintArgb = argb) }
+    }
+
+    /** Flips the camera tracking of the selected overlay only. */
+    fun toggleSelectedCameraTracking() {
+        val id = _state.value.selectedOverlayId ?: return
+        pushUndo()
+        _state.update { state ->
+            state.copy(
+                overlays = state.overlays.map { overlay ->
+                    if (overlay.id == id) overlay.copy(trackCamera = !overlay.trackCamera) else overlay
+                },
+            )
+        }
+        scheduleSave(immediate = true)
     }
 
     fun importStickerZip(uri: Uri) {
@@ -190,6 +213,24 @@ class EditorViewModel @Inject constructor(
             loadThumbnails(project, timeline)
             viewModelScope.launch {
                 importedStickers.preload(project.overlays.mapNotNull { it.stickerId })
+            }
+            awaitCameraPath(id)
+        }
+    }
+
+    /**
+     * The camera path is measured in the background right after capture. Wait for it without
+     * blocking the editor, then patch only that field so in-progress overlay edits are untouched.
+     */
+    private fun awaitCameraPath(id: Long) {
+        if (_state.value.project?.cameraPath != null) return
+        viewModelScope.launch {
+            val withPath = kotlinx.coroutines.withTimeoutOrNull(CAMERA_PATH_TIMEOUT_MS) {
+                repository.observeProject(id).first { it?.cameraPath != null }
+            } ?: return@launch
+            val path = withPath.cameraPath ?: return@launch
+            _state.update { state ->
+                state.copy(project = state.project?.copy(cameraPath = path))
             }
         }
     }
@@ -453,5 +494,6 @@ class EditorViewModel @Inject constructor(
 
     private companion object {
         const val MAX_HISTORY = 40
+        const val CAMERA_PATH_TIMEOUT_MS = 60_000L
     }
 }

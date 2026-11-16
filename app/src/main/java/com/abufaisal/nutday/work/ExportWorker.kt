@@ -63,6 +63,7 @@ class ExportWorker @AssistedInject constructor(
                     keepAudio = inputData.getBoolean(KEY_KEEP_AUDIO, true),
                     outputPath = output.absolutePath,
                     watermarkEnabled = inputData.getBoolean(KEY_WATERMARK, true),
+                    cameraTrackingEnabled = inputData.getBoolean(KEY_TRACK_CAMERA, true),
                 ),
             ) { progress ->
                 if (progress is ExportProgress.Rendering) {
@@ -163,6 +164,7 @@ class ExportWorker @AssistedInject constructor(
         const val KEY_QUALITY = "quality"
         const val KEY_KEEP_AUDIO = "keep_audio"
         const val KEY_WATERMARK = "watermark"
+        const val KEY_TRACK_CAMERA = "track_camera"
         const val KEY_PROGRESS = "progress"
         const val KEY_OUTPUT_PATH = "output_path"
         const val KEY_DURATION = "duration"
@@ -181,6 +183,7 @@ class ExportWorker @AssistedInject constructor(
             quality: VideoQuality,
             keepAudio: Boolean,
             watermark: Boolean,
+            trackCamera: Boolean = true,
         ) {
             val request = androidx.work.OneTimeWorkRequestBuilder<ExportWorker>()
                 .setInputData(
@@ -189,6 +192,7 @@ class ExportWorker @AssistedInject constructor(
                         KEY_QUALITY to quality.name,
                         KEY_KEEP_AUDIO to keepAudio,
                         KEY_WATERMARK to watermark,
+                        KEY_TRACK_CAMERA to trackCamera,
                     ),
                 )
                 .addTag("export")

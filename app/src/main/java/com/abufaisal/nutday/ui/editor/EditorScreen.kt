@@ -61,6 +61,8 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.Search
@@ -136,11 +138,13 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.abufaisal.nutday.R
+import com.abufaisal.nutday.domain.motion.CameraPath
 import com.abufaisal.nutday.domain.model.LabelColor
 import com.abufaisal.nutday.domain.model.LabelFont
 import com.abufaisal.nutday.domain.model.LabelStyle
 import com.abufaisal.nutday.domain.model.Overlay
 import com.abufaisal.nutday.domain.model.OverlayType
+import com.abufaisal.nutday.domain.timing.StoryTimeline
 import com.abufaisal.nutday.overlay.FontProvider
 import com.abufaisal.nutday.overlay.OverlayRenderer
 import com.abufaisal.nutday.overlay.StickerCatalog
@@ -310,6 +314,7 @@ fun EditorScreen(
                     onAddSticker = viewModel::openStickerPicker,
                     onDuplicate = viewModel::duplicateSelected,
                     onDelete = viewModel::deleteSelected,
+                    onToggleTracking = viewModel::toggleSelectedCameraTracking,
                     onUndo = viewModel::undo,
                     onRedo = viewModel::redo,
                 )
@@ -400,6 +405,10 @@ private fun PreviewArea(
 ) {
     val latestOverlays by rememberUpdatedState(state.overlays)
     val latestShot by rememberUpdatedState(state.selectedShot)
+    val latestTimeline by rememberUpdatedState(state.timeline)
+    val latestPositionMs by rememberUpdatedState(positionMs)
+    val latestCameraPath by rememberUpdatedState(state.project?.cameraPath)
+    val latestTracking by rememberUpdatedState(state.cameraTrackingEnabled)
     val previewDescription = stringResource(R.string.editor_preview_description, positionMs / 1000f)
     BoxWithConstraints(
         modifier = modifier
@@ -440,6 +449,10 @@ private fun PreviewArea(
                                 overlays = latestOverlays,
                                 shotIndex = latestShot,
                                 renderer = renderer,
+                                timeline = latestTimeline,
+                                localTimeMs = latestPositionMs,
+                                cameraPath = latestCameraPath,
+                                cameraTrackingEnabled = latestTracking,
                             )
                             if (candidate == null) {
                                 viewModel.selectOverlay(null)
@@ -490,6 +503,8 @@ private fun PreviewArea(
                     storyDurationMs = state.timeline?.durationMs ?: 0L,
                     watermarkEnabled = false,
                     reducedMotion = reducedMotion,
+                    cameraPath = state.project?.cameraPath,
+                    cameraTrackingEnabled = state.cameraTrackingEnabled,
                 )
                 drawIntoCanvas { canvas ->
                     renderer.drawShotPreview(
@@ -502,7 +517,12 @@ private fun PreviewArea(
                 }
                 val selected = state.selectedOverlay
                 if (selected != null) {
-                    val bounds = renderer.overlayBounds(selected)
+                    val offset = renderer.cameraOffsetAt(
+                        shotIndex = state.selectedShot,
+                        localTimeMs = positionMs,
+                        overlay = selected,
+                    )
+                    val bounds = renderer.overlayBounds(selected, offset)
                     drawRoundRect(
                         color = BrandYellow,
                         topLeft = Offset(bounds[0] * size.width, bounds[1] * size.height),
@@ -544,11 +564,22 @@ private fun hitTest(
     overlays: List<Overlay>,
     shotIndex: Int,
     renderer: OverlayRenderer,
+    timeline: StoryTimeline?,
+    localTimeMs: Long,
+    cameraPath: CameraPath?,
+    cameraTrackingEnabled: Boolean,
 ): Overlay? {
-    renderer.setStory(null, overlays, watermarkEnabled = false)
+    renderer.setStory(
+        timeline = timeline,
+        overlays = overlays,
+        watermarkEnabled = false,
+        cameraPath = cameraPath,
+        cameraTrackingEnabled = cameraTrackingEnabled,
+    )
     return overlays.asReversed().firstOrNull { overlay ->
         if (overlay.shotIndex != shotIndex) return@firstOrNull false
-        val bounds = renderer.overlayBounds(overlay)
+        val offset = renderer.cameraOffsetAt(shotIndex, localTimeMs, overlay)
+        val bounds = renderer.overlayBounds(overlay, offset)
         x >= bounds[0] - 0.02f && x <= bounds[0] + bounds[2] + 0.02f &&
             y >= bounds[1] - 0.02f && y <= bounds[1] + bounds[3] + 0.02f
     }
@@ -616,6 +647,7 @@ private fun EditorToolbar(
     onAddSticker: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onToggleTracking: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
 ) {
@@ -647,6 +679,25 @@ private fun EditorToolbar(
             label = stringResource(R.string.delete),
             enabled = state.selectedOverlay != null,
             onClick = onDelete,
+        )
+        ToolButton(
+            icon = {
+                Icon(
+                    imageVector = if (state.selectedOverlay?.trackCamera == true) {
+                        Icons.Rounded.Link
+                    } else {
+                        Icons.Rounded.LinkOff
+                    },
+                    contentDescription = null,
+                )
+            },
+            label = if (state.selectedOverlay?.trackCamera == true) {
+                stringResource(R.string.track_camera_on)
+            } else {
+                stringResource(R.string.track_camera_off)
+            },
+            enabled = state.selectedOverlay != null && state.cameraTrackingEnabled,
+            onClick = onToggleTracking,
         )
         ToolButton(
             icon = { Icon(Icons.AutoMirrored.Rounded.Undo, contentDescription = null) },

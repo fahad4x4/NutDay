@@ -26,6 +26,12 @@ data class AppSettings(
     val keepAudio: Boolean = true,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     val watermarkEnabled: Boolean = true,
+    /**
+     * Glue overlays to the scene by following the measured camera path.
+     * On by default: everything NutDay records is camera footage. A photo-mode capture would
+     * default this off because there is no camera motion to follow.
+     */
+    val trackCamera: Boolean = true,
 )
 
 @Singleton
@@ -45,6 +51,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 theme = preferences[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                     ?: ThemeMode.SYSTEM,
                 watermarkEnabled = preferences[WATERMARK] ?: true,
+                trackCamera = preferences[TRACK_CAMERA] ?: true,
             )
         }
 
@@ -64,10 +71,15 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
         dataStore.edit { it[WATERMARK] = enabled }
     }
 
+    suspend fun setTrackCamera(enabled: Boolean) {
+        dataStore.edit { it[TRACK_CAMERA] = enabled }
+    }
+
     private companion object {
         val QUALITY = stringPreferencesKey("quality")
         val KEEP_AUDIO = booleanPreferencesKey("keep_audio")
         val THEME = stringPreferencesKey("theme")
         val WATERMARK = booleanPreferencesKey("watermark")
+        val TRACK_CAMERA = booleanPreferencesKey("track_camera")
     }
 }

@@ -74,6 +74,17 @@ class ProjectRepository @Inject constructor(
         return projectDao.insert(entity)
     }
 
+    /** Stores the measured camera path for a project; safe to call again after a re-analysis. */
+    suspend fun saveCameraPath(id: Long, path: com.abufaisal.nutday.domain.motion.CameraPath) {
+        val entity = projectDao.getById(id) ?: return
+        projectDao.update(entity.copy(cameraPathBlob = path.toByteArray()))
+    }
+
+    suspend fun clearCameraPath(id: Long) {
+        val entity = projectDao.getById(id) ?: return
+        projectDao.update(entity.copy(cameraPathBlob = null))
+    }
+
     override suspend fun saveOverlays(id: Long, overlays: List<Overlay>): Boolean {
         val entity = projectDao.getById(id) ?: return false
         projectDao.update(
@@ -85,8 +96,7 @@ class ProjectRepository @Inject constructor(
         return true
     }
 
-    suspend fun saveOverlaysAndStatus(
-        id: Long,
+    suspend fun saveOverlaysAndStatus(        id: Long,
         overlays: List<Overlay>,
         status: ProjectStatus,
         lastExportPath: String? = null,
@@ -165,6 +175,7 @@ class ProjectRepository @Inject constructor(
         }.getOrDefault(emptyList()),
         status = runCatching { ProjectStatus.valueOf(status) }.getOrDefault(ProjectStatus.DRAFT),
         lastExportPath = lastExportPath,
+        cameraPath = com.abufaisal.nutday.domain.motion.CameraPath.fromByteArray(cameraPathBlob),
     )
 
     private fun ExportEntity.toRecord(): ExportRecord = ExportRecord(

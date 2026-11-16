@@ -62,6 +62,10 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repository.setTheme(theme) }
     }
 
+    fun setTrackCamera(enabled: Boolean) {
+        viewModelScope.launch { repository.setTrackCamera(enabled) }
+    }
+
     fun clearCache() {
         if (local.value.clearing) return
         local.update { it.copy(clearing = true) }

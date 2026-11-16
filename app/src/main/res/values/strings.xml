@@ -137,6 +137,10 @@
     <string name="quality_1080_summary">1080 × 1080, sharper</string>
     <string name="settings_audio">Keep original audio</string>
     <string name="settings_audio_summary">Record and export the microphone sound with the video.</string>
+    <string name="settings_track_camera">Track camera motion</string>
+    <string name="settings_track_camera_summary">Glue labels and stickers to the scene so they stay on the same spot while the camera moves. Individual overlays can opt out in the editor.</string>
+    <string name="track_camera_on">Tracking</string>
+    <string name="track_camera_off">Free</string>
     <string name="settings_appearance">Appearance</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>

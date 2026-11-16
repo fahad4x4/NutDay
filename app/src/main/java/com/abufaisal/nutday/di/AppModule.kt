@@ -24,6 +24,7 @@ object AppModule {
     @Singleton
     fun provideDatabase(@ApplicationContext context: Context): NutDayDatabase =
         Room.databaseBuilder(context, NutDayDatabase::class.java, "nutday.db")
+            .addMigrations(NutDayDatabase.MIGRATION_1_2)
             .build()
 
     @Provides

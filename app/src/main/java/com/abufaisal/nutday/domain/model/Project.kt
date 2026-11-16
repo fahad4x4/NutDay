@@ -1,5 +1,6 @@
 package com.abufaisal.nutday.domain.model
 
+import com.abufaisal.nutday.domain.motion.CameraPath
 import kotlinx.serialization.Serializable
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
@@ -40,6 +41,11 @@ data class Overlay(
     val stickerId: String? = null,
     /** ARGB tint for imported monochrome stickers; null uses the artwork's own colors. */
     val tintArgb: Int? = null,
+    /**
+     * When true the overlay is glued to the scene: it follows the measured camera translation so it
+     * stays on the same real-world spot while the camera pans, like the reference app.
+     */
+    val trackCamera: Boolean = true,
 )
 
 @Serializable
@@ -58,6 +64,9 @@ data class Project(
     val overlays: List<Overlay> = emptyList(),
     val status: ProjectStatus = ProjectStatus.DRAFT,
     val lastExportPath: String? = null,
+    /** Measured camera translation per frame; null until the clip has been analyzed. */
+    @kotlinx.serialization.Transient
+    val cameraPath: CameraPath? = null,
 ) {
     val shotCount: Int get() = markersMs.size.coerceAtMost(TOTAL_SHOTS)
 }

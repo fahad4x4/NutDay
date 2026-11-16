@@ -2,6 +2,7 @@ package com.abufaisal.nutday.ui.capture
 
 import android.annotation.SuppressLint
 import android.os.SystemClock
+import android.util.Log
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -65,6 +66,7 @@ class CaptureViewModel @Inject constructor(
     private val repository: ProjectRepository,
     private val storage: ProjectStorage,
     private val settingsRepository: SettingsRepository,
+    private val cameraPaths: com.abufaisal.nutday.media.CameraPathExtractor,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(CaptureUiState())
@@ -378,6 +380,20 @@ class CaptureViewModel @Inject constructor(
                 resetAfterRecording()
                 _events.trySend(CaptureEvent.Message(R.string.error_generic))
             } else {
+                // Measure the camera translation in the background: the editor opens immediately and
+                // picks the path up as soon as it lands, so overlays start tracking a few seconds in.
+                viewModelScope.launch {
+                    val startedAt = SystemClock.elapsedRealtime()
+                    runCatching {
+                        cameraPaths.extract(event.file)?.let { path ->
+                            repository.saveCameraPath(id, path)
+                        }
+                    }.onFailure { Log.w(TAG, "Camera path unavailable", it) }
+                    Log.i(
+                        TAG,
+                        "Camera path analysis took ${SystemClock.elapsedRealtime() - startedAt} ms",
+                    )
+                }
                 _events.trySend(CaptureEvent.OpenEditor(id))
             }
         }
@@ -438,5 +454,6 @@ class CaptureViewModel @Inject constructor(
 
     private companion object {
         const val FINALIZE_TIMEOUT_MS = 5_000L
+        const val TAG = "CaptureViewModel"
     }
 }

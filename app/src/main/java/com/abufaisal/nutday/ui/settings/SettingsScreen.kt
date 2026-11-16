@@ -157,6 +157,24 @@ fun SettingsScreen(
                             onCheckedChange = viewModel::setKeepAudio,
                         )
                     }
+                    Spacer(Modifier.height(16.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.settings_track_camera),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_track_camera_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = state.settings.trackCamera,
+                            onCheckedChange = viewModel::setTrackCamera,
+                        )
+                    }
                 }
             }
             item {

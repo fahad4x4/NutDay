@@ -77,6 +77,7 @@ class ExportViewModel @Inject constructor(
                     quality = settings.quality,
                     keepAudio = settings.keepAudio,
                     watermark = settings.watermarkEnabled,
+                    trackCamera = settings.trackCamera,
                 )
             }
             collectWork()
@@ -96,6 +97,7 @@ class ExportViewModel @Inject constructor(
                 quality = settings.quality,
                 keepAudio = settings.keepAudio,
                 watermark = settings.watermarkEnabled,
+                trackCamera = settings.trackCamera,
             )
         }
     }

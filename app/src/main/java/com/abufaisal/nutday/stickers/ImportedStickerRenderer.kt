@@ -135,7 +135,15 @@ class ImportedStickerRenderer(
         alpha: Float,
         progress: Float,
     ) {
-        val layer = canvas.saveLayer(0f, 0f, 512f, 512f, null)
+        // The layer must cover the whole design square; drawing happens in OverlayRenderer.DESIGN
+        // units, so a 512-unit layer would clip outline art placed away from the top-left corner.
+        val layer = canvas.saveLayer(
+            0f,
+            0f,
+            OverlayRenderer.DESIGN,
+            OverlayRenderer.DESIGN,
+            null,
+        )
         drawShapeShadow(canvas, artwork, alpha)
         drawShapes(canvas, artwork, tint, alpha, artwork.tintable)
 

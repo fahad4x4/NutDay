@@ -18,6 +18,8 @@ data class ProjectEntity(
     val thumbnailPath: String?,
     val status: String,
     val lastExportPath: String?,
+    /** Serialized camera path; null when the clip has not been analyzed yet. */
+    val cameraPathBlob: ByteArray? = null,
 )
 
 @Entity(

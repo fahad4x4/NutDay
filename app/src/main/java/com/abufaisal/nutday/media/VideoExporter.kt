@@ -50,6 +50,7 @@ data class ExportRequest(
     val keepAudio: Boolean,
     val outputPath: String,
     val watermarkEnabled: Boolean = true,
+    val cameraTrackingEnabled: Boolean = true,
 )
 
 data class ExportOutcome(
@@ -109,6 +110,8 @@ class VideoExporter(
             overlays = request.project.overlays,
             storyDurationMs = timeline.durationMs,
             watermarkEnabled = request.watermarkEnabled,
+            cameraPath = request.project.cameraPath,
+            cameraTrackingEnabled = request.cameraTrackingEnabled,
         )
         val overlay = CanvasOverlay(renderer, request.quality.sizePx)
         val presentation = Presentation.createForWidthAndHeight(
