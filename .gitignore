@@ -36,3 +36,6 @@ __pycache__/
 # Built artifacts and release notes drafts stay out of the repo (APKs ship as release assets).
 *.apk
 /.release-notes-*.md
+
+# مخزن Gradle/Kotlin المؤقت
+.kotlin/
