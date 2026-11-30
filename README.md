@@ -5,6 +5,11 @@ continuous clip, tap the shutter three times to mark the shots, and NutDay keeps
 between them. Labels and hand-drawn-style stickers are composited by one renderer in both the editor
 and the Media3 export, then encoded to an MP4 with hardware codecs.
 
+## Download
+
+**[⬇ Download the latest APK](https://github.com/fahad4x4/NutDay/releases/latest)** — free, works
+offline, no account needed. Android 8.0 (API 26) or newer.
+
 - **Package:** `com.abufaisal.nutday`
 - **Minimum SDK:** 26
 - **Compile / target SDK:** 37
