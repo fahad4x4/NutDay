@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">NutDay</string>
+    <string name="app_name">NutDay Camera</string>
+    <!-- Short brand form used inside the exported video badge; the launcher name is app_name. -->
+    <string name="brand_name" translatable="false">NutDay</string>
     <string name="watermark_made_with" translatable="false">MADE WITH</string>
-    <string name="credit_line">NutDay — designed and developed by AbuFaisal</string>
+    <string name="credit_line">NutDay Camera — designed and developed by AbuFaisal</string>
 
     <!-- Home -->
     <string name="home_tagline">Three moments. One tiny movie.</string>
@@ -131,6 +133,8 @@
     <!-- Settings -->
     <string name="settings_title">Settings</string>
     <string name="settings_video">Video</string>
+    <string name="quality_retro">Retro</string>
+    <string name="quality_retro_summary">360 × 360, grainy old-school look</string>
     <string name="quality_720">720p</string>
     <string name="quality_720_summary">720 × 720, smaller file</string>
     <string name="quality_1080">1080p</string>

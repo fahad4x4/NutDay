@@ -20,6 +20,8 @@ class StickerImportInstrumentedTest {
     fun importsZipPackAndParsesArtwork() {
         runBlocking {
         val context: Context = ApplicationProvider.getApplicationContext()
+        // Never touch the pack installed on the device: import into a scratch directory.
+        val scratch = File(context.cacheDir, "pack_under_test").apply { deleteRecursively(); mkdirs() }
         val zip = File(context.cacheDir, "test_sticker_pack.zip")
         ZipOutputStream(zip.outputStream()).use { output ->
             output.putNextEntry(ZipEntry("manifest.json"))
@@ -47,6 +49,7 @@ class StickerImportInstrumentedTest {
             output.closeEntry()
         }
         val repository = ImportedStickerRepository(context)
+        repository.packDirOverride = scratch
         val imported = repository.importZip(Uri.fromFile(zip))
         assertTrue(imported)
         assertEquals(1, repository.stickers().size)
@@ -59,6 +62,8 @@ class StickerImportInstrumentedTest {
         assertNotNull(cached)
         assertTrue(cached!!.shapes.isNotEmpty())
             zip.delete()
+            scratch.deleteRecursively()
+            Unit
         }
     }
 }

@@ -111,13 +111,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -145,6 +145,7 @@ import com.abufaisal.nutday.domain.model.LabelStyle
 import com.abufaisal.nutday.domain.model.Overlay
 import com.abufaisal.nutday.domain.model.OverlayType
 import com.abufaisal.nutday.domain.timing.StoryTimeline
+import com.abufaisal.nutday.domain.timing.TimingConfig
 import com.abufaisal.nutday.overlay.FontProvider
 import com.abufaisal.nutday.overlay.OverlayRenderer
 import com.abufaisal.nutday.overlay.StickerCatalog
@@ -155,10 +156,10 @@ import com.abufaisal.nutday.stickers.ImportedSticker
 import com.abufaisal.nutday.stickers.ImportedStickerRenderer
 import com.abufaisal.nutday.stickers.ImportedStickerRepository
 import com.abufaisal.nutday.stickers.StickerKind
+import com.abufaisal.nutday.stickers.SvgArtwork
 import com.abufaisal.nutday.ui.theme.BrandInk
 import com.abufaisal.nutday.ui.theme.BrandYellow
 import com.abufaisal.nutday.ui.theme.Dimens
-import coil3.compose.AsyncImage
 import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -174,7 +175,7 @@ fun EditorScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val player = remember { ExoPlayer.Builder(context).build() }
-    val renderer = remember { OverlayRenderer(context, viewModel::importedArtwork) }
+    val renderer = remember { OverlayRenderer(context, viewModel::importedArtwork, viewModel::importedFlipbook) }
     val snackbar = remember { SnackbarHostState() }
     var positionMs by remember { mutableLongStateOf(0L) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -228,6 +229,9 @@ fun EditorScreen(
                 .build()
             player.setMediaItem(mediaItem)
             player.prepare()
+            // The movie plays a shot at SHOT_PLAYBACK_SPEED, so the preview does too; otherwise the
+            // editor would feel faster than the exported file.
+            player.setPlaybackSpeed(TimingConfig.SHOT_PLAYBACK_SPEED)
             player.pause()
             player.seekTo(0)
             positionMs = 0
@@ -302,6 +306,7 @@ fun EditorScreen(
                     onPause = { player.pause() },
                     viewModel = viewModel,
                     reducedMotion = reducedMotion,
+                    isPlaying = isPlaying,
                     modifier = Modifier.weight(1f),
                 )
                 ShotTabs(
@@ -344,6 +349,9 @@ fun EditorScreen(
             onPickImported = viewModel::addImportedSticker,
             onPreview = viewModel::previewSticker,
             onTint = viewModel::setStickerTint,
+            artworkProvider = viewModel::importedArtwork,
+            flipbookProvider = viewModel::importedFlipbook,
+            onEnsureArtwork = viewModel::ensureStickerArt,
             onImportZip = {
                 zipPicker.launch(arrayOf("application/zip", "application/octet-stream"))
             },
@@ -355,6 +363,8 @@ fun EditorScreen(
             key = key,
             state = state,
             artworkProvider = viewModel::importedArtwork,
+            flipbookProvider = viewModel::importedFlipbook,
+            onEnsureArtwork = viewModel::ensureStickerArt,
             onDismiss = viewModel::dismissStickerPreview,
         )
     }
@@ -401,6 +411,7 @@ private fun PreviewArea(
     onPause: () -> Unit,
     viewModel: EditorViewModel,
     reducedMotion: Boolean,
+    isPlaying: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val latestOverlays by rememberUpdatedState(state.overlays)
@@ -510,9 +521,12 @@ private fun PreviewArea(
                     renderer.drawShotPreview(
                         canvas = canvas.nativeCanvas,
                         shotIndex = state.selectedShot,
-                        localTimeMs = positionMs,
+                        // The player reports source time; the overlay lives on the composition
+                        // clock, which runs 1/speed slower than the source.
+                        localTimeMs = (positionMs / TimingConfig.SHOT_PLAYBACK_SPEED).toLong(),
                         width = size.width.toInt(),
                         height = size.height.toInt(),
+                        animate = isPlaying,
                     )
                 }
                 val selected = state.selectedOverlay
@@ -937,12 +951,18 @@ private fun StickerPickerSheet(
     onPickImported: (String) -> Unit,
     onPreview: (String) -> Unit,
     onTint: (Int) -> Unit,
+    artworkProvider: (String) -> SvgArtwork?,
+    flipbookProvider: (String) -> ImportedStickerRenderer.FlipbookArt?,
+    onEnsureArtwork: (String) -> Unit,
     onImportZip: () -> Unit,
     onImportFolder: () -> Unit,
 ) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val stickerRenderer = remember { StickerRenderer(FontProvider(context)) }
+    val importedRenderer = remember(artworkProvider, flipbookProvider) {
+        ImportedStickerRenderer(artworkProvider, flipbookProvider)
+    }
     var selectedCategory by rememberSaveable { mutableStateOf("all") }
     var query by rememberSaveable { mutableStateOf("") }
     var importMenu by remember { mutableStateOf(false) }
@@ -1090,6 +1110,10 @@ private fun StickerPickerSheet(
                         StickerTile(
                             entry = entry,
                             builtinRenderer = stickerRenderer,
+                            importedRenderer = importedRenderer,
+                            artworkProvider = artworkProvider,
+                            flipbookProvider = flipbookProvider,
+                            onEnsureArtwork = onEnsureArtwork,
                             onClick = { pick(entry, onPickBuiltin, onPickImported) },
                             onLongClick = { onPreview(entry.key) },
                             compact = true,
@@ -1122,6 +1146,10 @@ private fun StickerPickerSheet(
                         StickerTile(
                             entry = entry,
                             builtinRenderer = stickerRenderer,
+                            importedRenderer = importedRenderer,
+                            artworkProvider = artworkProvider,
+                            flipbookProvider = flipbookProvider,
+                            onEnsureArtwork = onEnsureArtwork,
                             onClick = { pick(entry, onPickBuiltin, onPickImported) },
                             onLongClick = { onPreview(entry.key) },
                         )
@@ -1196,17 +1224,22 @@ private fun categoryLabel(category: String): String = stringResource(
 private fun StickerTile(
     entry: PickerEntry,
     builtinRenderer: StickerRenderer,
+    importedRenderer: ImportedStickerRenderer,
+    artworkProvider: (String) -> SvgArtwork?,
+    flipbookProvider: (String) -> ImportedStickerRenderer.FlipbookArt?,
+    onEnsureArtwork: (String) -> Unit,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     compact: Boolean = false,
 ) {
     val imported = entry.imported
-    val background = if (imported != null) Color.White else MaterialTheme.colorScheme.surfaceVariant
+    // Line art is drawn white, so every tile gets the dark sticker-sheet background; a light card
+    // made imported artwork invisible.
     Column(
         modifier = Modifier
             .then(if (compact) Modifier.width(78.dp) else Modifier.fillMaxWidth())
             .clip(RoundedCornerShape(16.dp))
-            .background(background)
+            .background(TileBackground)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .padding(6.dp)
             .semantics { contentDescription = entry.name },
@@ -1214,42 +1247,74 @@ private fun StickerTile(
     ) {
         Box(
             modifier = Modifier
-                .size(if (compact) 54.dp else 66.dp),
+                .size(if (compact) 54.dp else 66.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(TileArtBackground),
             contentAlignment = Alignment.Center,
         ) {
-            if (imported?.thumbFile != null) {
-                AsyncImage(
-                    model = imported.thumbFile,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else if (imported != null) {
-                Text(
-                    text = entry.name.take(4),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.DarkGray,
-                )
-            } else {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val scale = size.minDimension / 1080f
-                    withTransform({ scale(scale, scale) }) {
-                        drawIntoCanvas { canvas ->
-                            builtinRenderer.draw(
-                                canvas = canvas.nativeCanvas,
+            if (imported != null) {
+                val artworkId = entry.key.removePrefix(ImportedStickerRepository.PREFIX)
+                val artwork = artworkProvider(artworkId)
+                val flipbook = flipbookProvider(artworkId)
+                // Parse or decode on demand: the pack may be large and only visible tiles compose.
+                LaunchedEffect(artworkId, artwork == null, flipbook == null) {
+                    if (artwork == null && flipbook == null) onEnsureArtwork(artworkId)
+                }
+                if (artwork == null && flipbook == null) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = BrandYellow,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
+                } else {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        drawCentredSticker(
+                            spanFraction = ImportedStickerRenderer.ART_SPAN_FRACTION,
+                        ) { nativeCanvas ->
+                            importedRenderer.draw(
+                                canvas = nativeCanvas,
                                 overlay = Overlay(
-                                    id = "preview-${entry.key}",
+                                    id = "tile-${entry.key}",
                                     type = OverlayType.STICKER,
                                     shotIndex = 0,
                                     x = 0.5f,
                                     y = 0.5f,
-                                    scale = 2.1f,
-                                    stickerId = entry.builtin?.id,
+                                    scale = 1f,
+                                    rotationDeg = 0f,
+                                    stickerId = entry.key,
+                                    tintArgb = if (imported.tintable) {
+                                        Color.White.toArgb()
+                                    } else {
+                                        null
+                                    },
                                 ),
-                                ageMs = 3_000L,
+                                // Past every reveal mode, so the tile shows the finished artwork.
+                                ageMs = 10_000L,
                                 alpha = 1f,
                             )
                         }
+                    }
+                }
+            } else {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    drawCentredSticker(
+                        spanFraction = StickerRenderer.ART_SPAN_FRACTION,
+                    ) { nativeCanvas ->
+                        builtinRenderer.draw(
+                            canvas = nativeCanvas,
+                            overlay = Overlay(
+                                id = "preview-${entry.key}",
+                                type = OverlayType.STICKER,
+                                shotIndex = 0,
+                                x = 0.5f,
+                                y = 0.5f,
+                                scale = 1f,
+                                rotationDeg = 0f,
+                                stickerId = entry.builtin?.id,
+                            ),
+                            ageMs = 3_000L,
+                            alpha = 1f,
+                        )
                     }
                 }
             }
@@ -1257,10 +1322,38 @@ private fun StickerTile(
         Text(
             text = entry.name,
             style = MaterialTheme.typography.labelSmall,
-            color = if (imported != null) Color.DarkGray else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = TileLabelColor,
             maxLines = 1,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+/** Sticker-sheet colours: white line art needs a dark bed to read at thumbnail size. */
+private val TileBackground = Color(0xFF2A2519)
+private val TileArtBackground = Color(0xFF17140D)
+private val TileLabelColor = Color(0xFFEDE6D6)
+
+/** Share of the tile box the artwork occupies, leaving a small margin on every side. */
+private const val TILE_ART_FILL = 0.80f
+
+/**
+ * Maps the 1080-unit design space onto a tile so the artwork is centred and fills [TILE_ART_FILL]
+ * of the box. Both sticker renderers centre their art on the design centre at the given span, so a
+ * single translate-then-scale keeps that centre pinned to the middle of the tile.
+ */
+private inline fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCentredSticker(
+    spanFraction: Float,
+    crossinline draw: (android.graphics.Canvas) -> Unit,
+) {
+    val design = StickerRenderer.DESIGN
+    val span = design * spanFraction
+    val k = size.minDimension * TILE_ART_FILL / span
+    withTransform({
+        translate(size.width / 2f - design / 2f * k, size.height / 2f - design / 2f * k)
+        scale(k, k, androidx.compose.ui.geometry.Offset.Zero)
+    }) {
+        drawIntoCanvas { canvas -> draw(canvas.nativeCanvas) }
     }
 }
 
@@ -1322,6 +1415,8 @@ private fun StickerAnimationDialog(
     key: String,
     state: EditorUiState,
     artworkProvider: (String) -> com.abufaisal.nutday.stickers.SvgArtwork?,
+    flipbookProvider: (String) -> ImportedStickerRenderer.FlipbookArt?,
+    onEnsureArtwork: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1331,7 +1426,11 @@ private fun StickerAnimationDialog(
     val builtin = if (!isImported) StickerCatalog.find(key.removePrefix("builtin:")) else null
     val name = if (imported != null) imported.name else if (builtin != null) stringResource(builtin.nameRes) else key
     val stickerRenderer = remember { StickerRenderer(FontProvider(context)) }
-    val importedRenderer = remember { ImportedStickerRenderer(artworkProvider) }
+    val importedRenderer = remember { ImportedStickerRenderer(artworkProvider, flipbookProvider) }
+    val ready = artworkProvider(importedId) != null || flipbookProvider(importedId) != null
+    LaunchedEffect(importedId, ready) {
+        if (isImported && !ready) onEnsureArtwork(importedId)
+    }
     val transition = rememberInfiniteTransition(label = "sticker-preview")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -1368,7 +1467,7 @@ private fun StickerAnimationDialog(
                     .background(if (isImported) Color.White else Color(0xFF211E16)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (isImported && imported != null && artworkProvider(importedId) == null) {
+                if (isImported && imported != null && !ready) {
                     androidx.compose.material3.CircularProgressIndicator(color = BrandYellow)
                 } else {
                     Canvas(modifier = Modifier.fillMaxSize()) {

@@ -28,10 +28,10 @@ data class AppSettings(
     val watermarkEnabled: Boolean = true,
     /**
      * Glue overlays to the scene by following the measured camera path.
-     * On by default: everything NutDay records is camera footage. A photo-mode capture would
-     * default this off because there is no camera motion to follow.
+     * Off by default: the measured pan is often larger than the frame, so a tracked overlay leaves
+     * the picture mid-shot. Can be enabled per overlay, capped by TRACK_MAX_OFFSET_FRACTION.
      */
-    val trackCamera: Boolean = true,
+    val trackCamera: Boolean = false,
 )
 
 @Singleton
@@ -51,7 +51,7 @@ class SettingsRepository @Inject constructor(@ApplicationContext context: Contex
                 theme = preferences[THEME]?.let { runCatching { ThemeMode.valueOf(it) }.getOrNull() }
                     ?: ThemeMode.SYSTEM,
                 watermarkEnabled = preferences[WATERMARK] ?: true,
-                trackCamera = preferences[TRACK_CAMERA] ?: true,
+                trackCamera = preferences[TRACK_CAMERA] ?: false,
             )
         }
 

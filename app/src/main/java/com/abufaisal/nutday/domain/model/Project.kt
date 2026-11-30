@@ -6,6 +6,8 @@ import kotlinx.serialization.Serializable
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 enum class VideoQuality(val sizePx: Int, val label: String) {
+    /** The retro profile: 360x360, ~400 kbps video, 64 kbps audio. */
+    RETRO(360, "Retro"),
     P720(720, "720p"),
     P1080(1080, "1080p"),
 }
@@ -42,10 +44,14 @@ data class Overlay(
     /** ARGB tint for imported monochrome stickers; null uses the artwork's own colors. */
     val tintArgb: Int? = null,
     /**
-     * When true the overlay is glued to the scene: it follows the measured camera translation so it
-     * stays on the same real-world spot while the camera pans, like the reference app.
+     * When true the overlay follows the measured camera translation so it stays on the same
+     * real-world spot while the camera pans.
+     *
+     * Off by default: a shot is only ~2.5 s and the camera usually keeps moving, so tracking drags
+     * the overlay across the frame and the viewer sees it slide away from where it was placed.
+     * The setting can be turned on per overlay, and is capped by TRACK_MAX_OFFSET_FRACTION.
      */
-    val trackCamera: Boolean = true,
+    val trackCamera: Boolean = false,
 )
 
 @Serializable

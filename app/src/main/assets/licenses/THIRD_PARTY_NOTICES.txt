@@ -31,6 +31,9 @@ FONTS (SIL OPEN FONT LICENSE 1.1)
 Anton — Copyright 2020 The Anton Project Authors
 Tajawal — Copyright 2018 The Tajawal Project Authors
 Caveat — Copyright 2014 The Caveat Project Authors
+League Gothic — Copyright 2010 The League of Moveable Type
+  Bundled unmodified under the SIL Open Font License, which permits embedding and
+  redistribution.
 
 The full SIL Open Font License 1.1 is reproduced below. The Apache License 2.0 is available
 at https://www.apache.org/licenses/LICENSE-2.0 and is included by reference for the AndroidX,

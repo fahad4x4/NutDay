@@ -20,6 +20,7 @@ import com.abufaisal.nutday.domain.timing.TimingConfig
 import com.abufaisal.nutday.stickers.ImportedStickerRenderer
 import com.abufaisal.nutday.stickers.ImportedStickerRepository
 import com.abufaisal.nutday.stickers.SvgArtwork
+import kotlin.math.roundToLong
 
 /**
  * The one and only overlay compositor. It renders labels, stickers and the MADE WITH badge into
@@ -29,13 +30,16 @@ import com.abufaisal.nutday.stickers.SvgArtwork
 class OverlayRenderer(
     context: Context,
     importedProvider: ((String) -> SvgArtwork?)? = null,
+    importedFrameProvider: ((String) -> ImportedStickerRenderer.FlipbookArt?)? = null,
 ) {
     private val fonts = FontProvider(context)
     private val labels = LabelRenderer(fonts)
     private val stickers = StickerRenderer(fonts)
-    private val imported = importedProvider?.let { ImportedStickerRenderer(it) }
+    private val imported = importedProvider?.let {
+        ImportedStickerRenderer(it, importedFrameProvider ?: { null })
+    }
     private val watermarkMadeWith = context.getString(R.string.watermark_made_with).uppercase()
-    private val watermarkName = context.getString(R.string.app_name)
+    private val watermarkName = context.getString(R.string.brand_name)
 
     private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.argb(150, 48, 48, 48)
@@ -103,21 +107,40 @@ class OverlayRenderer(
         if (segment != null) {
             val shot = timeline?.shotAt(segment.shotIndex)
             if (shot != null) {
-                val shotDuration = shot.endMs - shot.startMs
-                val localTime = when (segment.type) {
-                    SegmentType.SHOT -> timeMs - shot.compositionStartMs
-                    SegmentType.TRANSITION ->
-                        shotDuration + (timeMs - shot.compositionEndMs)
+                // The hold is a still of the marker frame: no local motion, so the overlay is pinned
+                // to the marker. A transition keeps the overlay glued to the scene while the source
+                // plays at segment.speed, so its camera sample advances at that rate.
+                val holdDuration = shot.compositionDurationMs
+                val localTime = timeMs - shot.compositionStartMs
+                val anchorSourceMs: Long
+                val sourceTimeMs: Long
+                when (segment.type) {
+                    SegmentType.SHOT -> {
+                        // A shot plays slightly slower than real time, so the source clock advances
+                        // at the segment speed while the overlay lives on the composition clock.
+                        anchorSourceMs = segment.sourceStartMs
+                        sourceTimeMs = segment.sourceStartMs +
+                            ((timeMs - segment.compositionStartMs) * segment.speed).roundToLong()
+                    }
+                    SegmentType.HOLD -> {
+                        anchorSourceMs = shot.markerMs
+                        sourceTimeMs = shot.markerMs
+                    }
+                    SegmentType.TRANSITION -> {
+                        anchorSourceMs = segment.sourceStartMs
+                        sourceTimeMs = segment.sourceStartMs +
+                            ((timeMs - segment.compositionStartMs) * segment.speed).roundToLong()
+                    }
                 }
                 drawShotOverlays(
                     canvas = canvas,
                     shotIndex = shot.index,
                     localTimeMs = localTime,
                     compositionTimeMs = timeMs,
-                    shotDurationMs = shotDuration,
+                    shotDurationMs = holdDuration,
                     allowExit = true,
-                    anchorSourceMs = shot.startMs,
-                    sourceTimeMs = segment.sourceStartMs + (timeMs - segment.compositionStartMs),
+                    anchorSourceMs = anchorSourceMs,
+                    sourceTimeMs = sourceTimeMs,
                 )
             }
         }
@@ -126,8 +149,13 @@ class OverlayRenderer(
     }
 
     /**
-     * Draws a single shot as used by the editor preview. No exit animation is applied until the
-     * playhead reaches the end of the shot.
+     * Draws a single shot as used by the editor preview.
+     *
+     * The preview is a design surface, not a playback surface, so while [animate] is false every
+     * overlay of the shot is drawn at its authored strength: at playhead zero the entrance alpha and
+     * the sticker draw-on progress are both zero, which used to make a freshly added label or sticker
+     * invisible exactly while the user was placing it. Pressing play sets [animate] and every overlay
+     * runs its real entrance, so the timing can still be judged.
      */
     fun drawShotPreview(
         canvas: Canvas,
@@ -135,20 +163,32 @@ class OverlayRenderer(
         localTimeMs: Long,
         width: Int,
         height: Int,
+        animate: Boolean = false,
     ) {
         if (width <= 0 || height <= 0) return
         prepareCanvas(canvas, width, height)
         val shot = timeline?.shotAt(shotIndex)
         if (shot != null) {
+            // A live shot plays its own footage, so the preview follows the camera exactly like the
+            // export does. The frozen model pins the overlay to the marker instead.
+            val live = liveSegmentFor(shotIndex)
+            val anchorSourceMs = live?.sourceStartMs ?: shot.markerMs
+            val sourceTimeMs = if (live == null) {
+                shot.markerMs
+            } else {
+                live.sourceStartMs +
+                    (localTimeMs.coerceIn(0L, shot.compositionDurationMs) * live.speed).roundToLong()
+            }
             drawShotOverlays(
                 canvas = canvas,
                 shotIndex = shotIndex,
                 localTimeMs = localTimeMs,
                 compositionTimeMs = localTimeMs,
-                shotDurationMs = shot.endMs - shot.startMs,
+                shotDurationMs = shot.compositionDurationMs,
                 allowExit = false,
-                anchorSourceMs = shot.startMs,
-                sourceTimeMs = shot.startMs + localTimeMs.coerceAtLeast(0L),
+                anchorSourceMs = anchorSourceMs,
+                sourceTimeMs = sourceTimeMs,
+                designPreview = !animate,
             )
         }
         canvas.restore()
@@ -190,6 +230,7 @@ class OverlayRenderer(
         allowExit: Boolean,
         anchorSourceMs: Long,
         sourceTimeMs: Long,
+        designPreview: Boolean = false,
     ) {
         val isLast = shotIndex == (timeline?.shots?.size ?: 0) - 1
         val effectiveStoryDuration = if (allowExit) {
@@ -206,9 +247,10 @@ class OverlayRenderer(
             storyDurationMs = effectiveStoryDuration,
             compositionTimeMs = compositionTimeMs,
         )
-        val alpha = if (reducedMotion) 1f else state.alpha
+        val alpha = if (reducedMotion || designPreview) 1f else state.alpha
         if (alpha <= 0.001f) return
-        val enter = if (reducedMotion) 1f else OverlayTiming.enterScale(state.enterProgress)
+        val enter = if (reducedMotion || designPreview) 1f else
+            OverlayTiming.enterScale(state.enterProgress)
         for (overlay in overlays) {
             if (overlay.shotIndex != shotIndex) continue
             val offset = cameraOffsetFor(overlay, anchorSourceMs, sourceTimeMs)
@@ -220,8 +262,8 @@ class OverlayRenderer(
             when (overlay.type) {
                 OverlayType.LABEL -> labels.draw(canvas, overlay, alpha, enter)
                 OverlayType.STICKER -> {
-                    val age = if (reducedMotion) {
-                        10_000L
+                    val age = if (reducedMotion || designPreview) {
+                        DESIGN_STICKER_AGE_MS
                     } else {
                         (localTimeMs - TimingConfig.LABEL_ENTER_DELAY_MS).coerceAtLeast(0L)
                     }
@@ -249,17 +291,47 @@ class OverlayRenderer(
         val path = cameraPath ?: return CameraOffset.ZERO
         if (!cameraTrackingEnabled || !overlay.trackCamera) return CameraOffset.ZERO
         return path.displacement(anchorSourceMs, sourceTimeMs)
+            .clampedTo(TimingConfig.TRACK_MAX_OFFSET_FRACTION)
+    }
+
+    /**
+     * Caps how far tracking may move an overlay.
+     *
+     * The measured pan can be larger than the frame: the overlay is then dragged past the edge and
+     * the viewer sees the sticker or caption disappear mid-shot and slide back in. Capping the
+     * length (and keeping the direction) keeps the overlay glued to the scene without ever losing
+     * it.
+     */
+    private fun CameraOffset.clampedTo(maxFraction: Float): CameraOffset {
+        val largest = maxOf(kotlin.math.abs(dx), kotlin.math.abs(dy))
+        if (largest <= maxFraction || largest == 0f) return this
+        val scale = maxFraction / largest
+        return CameraOffset(dx * scale, dy * scale)
     }
 
     /** Camera displacement for editor hit-testing at a given preview time. */
     fun cameraOffsetAt(shotIndex: Int, localTimeMs: Long, overlay: Overlay): CameraOffset {
         val shot = timeline?.shotAt(shotIndex) ?: return CameraOffset.ZERO
+        val live = liveSegmentFor(shotIndex)
+            ?: // A frozen hold is a single frame, so the overlay never drifts while it is on screen.
+            return cameraOffsetFor(
+                overlay = overlay,
+                anchorSourceMs = shot.markerMs,
+                sourceTimeMs = shot.markerMs,
+            )
         return cameraOffsetFor(
             overlay = overlay,
-            anchorSourceMs = shot.startMs,
-            sourceTimeMs = shot.startMs + localTimeMs.coerceAtLeast(0L),
+            anchorSourceMs = live.sourceStartMs,
+            sourceTimeMs = live.sourceStartMs +
+                (localTimeMs.coerceIn(0L, shot.compositionDurationMs) * live.speed).roundToLong(),
         )
     }
+
+    /** The live segment of a shot, or null when the frozen model is active. */
+    private fun liveSegmentFor(shotIndex: Int): TimelineSegment? =
+        timeline?.segments?.firstOrNull {
+            it.shotIndex == shotIndex && it.type == SegmentType.SHOT
+        }
 
     private fun drawWatermark(canvas: Canvas, compositionTimeMs: Long) {
         val alpha = OverlayTiming.watermarkAlpha(compositionTimeMs, storyDurationMs)
@@ -308,5 +380,8 @@ class OverlayRenderer(
         const val DESIGN = 1080f
         private const val STICKER_HIT_FRACTION = 0.22f
         private const val IMPORTED_STICKER_HIT_FRACTION = 0.26f
+
+        /** Age past every draw-on duration, so the artwork renders at its authored shape. */
+        private const val DESIGN_STICKER_AGE_MS = 10_000L
     }
 }

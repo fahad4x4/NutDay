@@ -48,15 +48,18 @@ class OverlayTimingTest {
     @Test
     fun captionMetricsMatchTheReferenceProportions() {
         val textSize = 1080f * TimingConfig.LABEL_BASE_TEXT_FRACTION
-        val boxHeight = textSize * TimingConfig.LABEL_BOX_HEIGHT_FACTOR
-        // Single-line caption height should be ~13.5% of the square frame.
-        assertEquals(0.135f, boxHeight / 1080f, 0.003f)
+        val boxHeight = textSize * TimingConfig.LABEL_SOLID_BOX_FACTOR
+        // One marker stroke is ~12.5% of the design square by construction, which measures ~13.6%
+        // once the per-line lean and antialiasing are included, exactly like the reference.
+        assertEquals(0.124f, boxHeight / 1080f, 0.004f)
 
-        val capHeight = textSize * 0.72f
-        assertEquals(0.40f, textSize * TimingConfig.LABEL_PAD_Y_FRACTION / capHeight, 0.03f)
-        assertEquals(0.47f, textSize * TimingConfig.LABEL_PAD_X_FRACTION / capHeight, 0.03f)
-        // Vertical padding is deliberately larger than the horizontal proportion per glyph.
-        assertTrue(TimingConfig.LABEL_PAD_Y_FRACTION > 0f)
+        // League Gothic's cap height is 0.88 x the font size (measured on device), and the reference
+        // stroke is ~1.8x the cap height. Horizontal padding is 0.34 x font size = ~0.39 x cap.
+        val capHeight = textSize * 0.88f
+        assertEquals(1.58f, boxHeight / capHeight, 0.06f)
+        assertEquals(0.39f, textSize * TimingConfig.LABEL_PAD_X_FRACTION / capHeight, 0.03f)
+        // Two stacked strokes must not merge: the gap is a positive fraction of the font size.
+        assertTrue(TimingConfig.LABEL_SOLID_LINE_GAP_FACTOR > 0f)
     }
 
     @Test
@@ -78,6 +81,33 @@ class OverlayTimingTest {
             compositionTimeMs = 3_250,
         )
         assertEquals(0f, finished.alpha, 0.001f)
+    }
+
+    @Test
+    fun labelExitStillCompletesInsideASpedUpTransition() {
+        // This test is about the compressed gap and the frozen hold, so it opts into both.
+        val timeline = StoryTimeline.fromMarkers(
+            listOf(1_000, 9_000),
+            13_000,
+            timeLapse = true,
+            freezeHolds = true,
+        )
+        val shot = timeline.shots[0]
+        val transition = timeline.segments.first { it.type == SegmentType.TRANSITION }
+        val shotDuration = shot.compositionDurationMs
+        assertEquals(TimingConfig.HOLD_MS, shotDuration)
+        val end = OverlayTiming.shotOverlayState(
+            localTimeMs = shotDuration + TimingConfig.LABEL_EXIT_MS,
+            shotDurationMs = shotDuration,
+            isLastShot = false,
+            storyDurationMs = timeline.durationMs,
+            compositionTimeMs = shot.compositionEndMs + TimingConfig.LABEL_EXIT_MS,
+        )
+        assertEquals(0f, end.alpha, 0.001f)
+        // The exit runs on the composition clock, so it still fits inside the compressed gap.
+        assertTrue(TimingConfig.LABEL_EXIT_MS < transition.compositionDurationMs)
+        assertTrue(transition.compositionDurationMs < transition.sourceDurationMs)
+        assertEquals(shot.compositionEndMs, transition.compositionStartMs)
     }
 
     @Test

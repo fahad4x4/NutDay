@@ -1,6 +1,8 @@
 package com.abufaisal.nutday.stickers
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Path
 import android.graphics.PathMeasure
 import android.net.Uri
@@ -32,6 +34,9 @@ class ImportedStickerRepository @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val loader = SvgStickerLoader()
     private val artworkCache = ConcurrentHashMap<String, SvgArtwork>()
+    /** Decoded flipbook frames, kept per sticker id. Only stickers used by a story are decoded. */
+    private val frameCache = ConcurrentHashMap<String, List<Bitmap>>()
+    private val frameMutex = Mutex()
     private val importMutex = Mutex()
     private val artworkMutex = Mutex()
 
@@ -44,7 +49,14 @@ class ImportedStickerRepository @Inject constructor(
     private val _artworkVersion = MutableStateFlow(0)
     val artworkVersion: StateFlow<Int> = _artworkVersion.asStateFlow()
 
-    private val packDir: File get() = File(context.filesDir, "stickers")
+    /**
+     * Where the installed pack lives. Instrumented tests point this at a scratch directory so an
+     * import can never overwrite the pack already on the device.
+     */
+    @androidx.annotation.VisibleForTesting
+    var packDirOverride: File? = null
+
+    private val packDir: File get() = packDirOverride ?: File(context.filesDir, "stickers")
     private val cacheDir: File get() = File(context.cacheDir, "sticker_paths").apply { mkdirs() }
     private val importDir: File get() = File(context.filesDir, "stickers_import")
 
@@ -54,8 +66,26 @@ class ImportedStickerRepository @Inject constructor(
 
     fun cachedArtwork(id: String): SvgArtwork? = artworkCache[id]
 
+    /** Decoded frames for a flipbook sticker, or null when it is vector art / not decoded yet. */
+    fun cachedFrames(id: String): List<Bitmap>? = frameCache[id]
+
+    /** Flipbook playback data for a decoded sticker, or null when it is vector art. */
+    fun cachedFlipbook(id: String): ImportedStickerRenderer.FlipbookArt? {
+        val sticker = sticker(id) ?: return null
+        if (!sticker.data.isFlipbook) return null
+        val frames = frameCache[id] ?: return null
+        return ImportedStickerRenderer.FlipbookArt(
+            frames = frames,
+            fps = sticker.data.fps,
+            loop = sticker.data.loop,
+            scale = sticker.data.scale,
+        )
+    }
+
     fun clearArtworkCache() {
         artworkCache.clear()
+        frameCache.values.forEach { frames -> frames.forEach { it.recycle() } }
+        frameCache.clear()
     }
 
     suspend fun load(): ImportedPack? = withContext(Dispatchers.IO) {
@@ -67,9 +97,20 @@ class ImportedStickerRepository @Inject constructor(
         try {
             val manifest = json.decodeFromString<StickerPackManifest>(manifestFile.readText())
             val stickers = manifest.stickers.mapNotNull { sticker ->
-                val svg = File(packDir, sticker.svg)
-                if (!svg.exists()) return@mapNotNull null
                 val thumb = File(packDir, sticker.thumb).takeIf { it.exists() }
+                if (sticker.isFlipbook) {
+                    val frames = sticker.frames.map { File(packDir, it) }
+                    if (frames.isEmpty() || frames.any { !it.exists() }) {
+                        Log.w(TAG, "Skipping ${sticker.id}: flipbook frames are missing")
+                        return@mapNotNull null
+                    }
+                    return@mapNotNull ImportedSticker(sticker, null, thumb, frames)
+                }
+                val svg = File(packDir, sticker.svg)
+                if (sticker.svg.isBlank() || !svg.exists()) {
+                    Log.w(TAG, "Skipping ${sticker.id}: neither artwork nor frames")
+                    return@mapNotNull null
+                }
                 ImportedSticker(sticker, svg, thumb)
             }
             val imported = ImportedPack(manifest, stickers, packDir)
@@ -90,6 +131,7 @@ class ImportedStickerRepository @Inject constructor(
         artworkMutex.withLock {
             artworkCache[id]?.let { return@withLock it }
             val sticker = sticker(id) ?: return@withLock null
+            val svgFile = sticker.svgFile ?: return@withLock null
             val cached = readDiskCache(sticker)
             if (cached != null) {
                 artworkCache[id] = cached
@@ -97,7 +139,7 @@ class ImportedStickerRepository @Inject constructor(
                 return@withLock cached
             }
             try {
-                val artwork = loader.load(id, sticker.svgFile, sticker.data)
+                val artwork = loader.load(id, svgFile, sticker.data)
                 artworkCache[id] = artwork
                 writeDiskCache(artwork)
                 _artworkVersion.value++
@@ -109,11 +151,52 @@ class ImportedStickerRepository @Inject constructor(
         }
     }
 
+    /**
+     * Decodes every frame of a flipbook sticker into memory once.
+     *
+     * The export renders 30 frames a second, so decoding a PNG inside `draw` would stutter the
+     * encoder. Frames are decoded down to a bounded edge first: a 40-frame sequence at 320 px is
+     * ~16 MB, and only the stickers actually used by the story are ever decoded.
+     */
+    suspend fun ensureFrames(id: String): List<Bitmap>? = withContext(Dispatchers.IO) {
+        frameCache[id]?.let { return@withContext it }
+        frameMutex.withLock {
+            frameCache[id]?.let { return@withLock it }
+            val sticker = sticker(id) ?: return@withLock null
+            if (!sticker.data.isFlipbook) return@withLock null
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(sticker.frameFiles.first().absolutePath, bounds)
+            var sample = 1
+            val longest = maxOf(bounds.outWidth, bounds.outHeight)
+            while (longest / sample > MAX_FRAME_EDGE) sample *= 2
+            val options = BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            val decoded = ArrayList<Bitmap>(sticker.frameFiles.size)
+            for (file in sticker.frameFiles) {
+                val bitmap = BitmapFactory.decodeFile(file.absolutePath, options)
+                if (bitmap == null) {
+                    decoded.forEach { it.recycle() }
+                    Log.e(TAG, "Could not decode a frame of $id")
+                    return@withLock null
+                }
+                decoded += bitmap
+            }
+            frameCache[id] = decoded
+            _artworkVersion.value++
+            decoded
+        }
+    }
+
     suspend fun preload(ids: Collection<String>) = withContext(Dispatchers.IO) {
         ids.filter { it.startsWith(PREFIX) }
             .map { it.removePrefix(PREFIX) }
             .distinct()
-            .forEach { ensureArtwork(it) }
+            .forEach { id ->
+                val sticker = sticker(id)
+                if (sticker?.data?.isFlipbook == true) ensureFrames(id) else ensureArtwork(id)
+            }
     }
 
     suspend fun importFromInbox(): Boolean = withContext(Dispatchers.IO) {
@@ -424,8 +507,11 @@ class ImportedStickerRepository @Inject constructor(
         const val PREFIX = "imp:"
         private const val TAG = "ImportedStickers"
         private const val MAX_IMPORT_BYTES = 200L * 1024L * 1024L
-        private const val MAX_IMPORT_FILES = 5_000
+        private const val MAX_IMPORT_FILES = 50_000
         private const val MAX_IMPORT_DEPTH = 32
+
+        /** Longest edge a flipbook frame is decoded to; larger sources are sampled down. */
+        private const val MAX_FRAME_EDGE = 384
         private val PACK_FILE_EXTENSIONS = setOf("svg", "json", "png", "jpg", "jpeg", "webp", "gif", "bmp")
     }
 }

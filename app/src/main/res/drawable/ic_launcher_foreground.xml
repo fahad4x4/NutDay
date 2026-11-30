@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  NutDay Camera mark: a camera body with a square lens (the 1:1 story format) and a play
+  triangle (it records video, not stills). The lens is punched out with a reversed sub-path so
+  the adaptive background shows through instead of painting a second dark colour on top.
+  Geometry stays inside the 66dp safe zone of the 108dp adaptive layer (x 25..83, y 22..79).
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -6,17 +12,8 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#F5C400"
-        android:pathData="M0,0h108v108h-108z" />
-    <path
-        android:fillColor="#17140D"
-        android:pathData="M54,23C65,23 72.5,31 72.5,41.5C72.5,48 69,52.5 65.8,58C62.5,63.8 61.5,73.5 54,79.5C46.5,73.5 45.5,63.8 42.2,58C39,52.5 35.5,48 35.5,41.5C35.5,31 43,23 54,23Z" />
+        android:pathData="M 48,22 L 60,22 A 5,5 0 0 1 65,27 L 65,30 A 5,5 0 0 1 60,35 L 48,35 A 5,5 0 0 1 43,30 L 43,27 A 5,5 0 0 1 48,22 Z M 37,31 L 71,31 A 12,12 0 0 1 83,43 L 83,67 A 12,12 0 0 1 71,79 L 37,79 A 12,12 0 0 1 25,67 L 25,43 A 12,12 0 0 1 37,31 Z M 47,36 A 11,11 0 0 0 36,47 L 36,63 A 11,11 0 0 0 47,74 L 61,74 A 11,11 0 0 0 72,63 L 72,47 A 11,11 0 0 0 61,36 Z" />
     <path
         android:fillColor="#F5C400"
-        android:pathData="M49,47.5L49,63L61.5,55.2Z" />
-    <path
-        android:fillColor="#17140D"
-        android:pathData="M54,24C54,19 56.3,15.4 60.2,12.8C61.4,17.2 60.2,21.2 56.4,24.2Z" />
-    <path
-        android:fillColor="#17140D"
-        android:pathData="M35.8,39.4C37.2,30.2 44.4,24.4 54,24.4C63.6,24.4 70.8,30.2 72.2,39.4C64,35.2 44,35.2 35.8,39.4Z" />
+        android:pathData="M 49.0,48.0 L 62.0,55.5 L 49.0,63.0 Z" />
 </vector>

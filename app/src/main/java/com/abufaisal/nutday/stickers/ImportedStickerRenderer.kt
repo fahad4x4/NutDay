@@ -20,7 +20,15 @@ import kotlin.math.sin
 @SuppressLint("UseKtx")
 class ImportedStickerRenderer(
     private val provider: (String) -> SvgArtwork?,
+    private val frameProvider: ((String) -> FlipbookArt?) = { null },
 ) {
+    /** Frames of a flipbook sticker plus the playback settings that came with them. */
+    data class FlipbookArt(
+        val frames: List<android.graphics.Bitmap>,
+        val fps: Int,
+        val loop: Boolean,
+        val scale: Float,
+    )
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -47,10 +55,19 @@ class ImportedStickerRenderer(
     private val measure = PathMeasure()
     private val destination = Path()
     private val clipPath = Path()
+    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { isFilterBitmap = true }
+    private val frameRect = android.graphics.Rect()
+    private val target = android.graphics.RectF()
 
     fun draw(canvas: Canvas, overlay: Overlay, ageMs: Long, alpha: Float) {
         if (alpha <= 0.001f) return
         val id = overlay.stickerId?.removePrefix(ImportedStickerRepository.PREFIX) ?: return
+        // A flipbook takes priority: it is the only art the sticker has.
+        val flipbook = frameProvider(id)
+        if (flipbook != null && flipbook.frames.isNotEmpty()) {
+            drawFlipbook(canvas, overlay, ageMs, alpha, flipbook)
+            return
+        }
         val artwork = provider(id)
         if (artwork == null) {
             // A placeholder keeps the overlay selectable until parsing completes.
@@ -65,7 +82,7 @@ class ImportedStickerRenderer(
             1f
         }
         val wiggle = sin(ageMs / 620f) * 1.6f
-        val baseSize = OverlayRenderer.DESIGN * BASE_FRACTION * overlay.scale.coerceIn(0.3f, 4f)
+        val baseSize = OverlayRenderer.DESIGN * ART_SPAN_FRACTION * overlay.scale.coerceIn(0.3f, 4f)
 
         canvas.save()
         canvas.translate(
@@ -92,6 +109,32 @@ class ImportedStickerRenderer(
                 }
             }
         }
+        canvas.restore()
+    }
+
+    private fun drawFlipbook(
+        canvas: Canvas,
+        overlay: Overlay,
+        ageMs: Long,
+        alpha: Float,
+        art: FlipbookArt,
+    ) {
+        val index = FlipbookTiming.frameIndex(ageMs, art.frames.size, art.fps, art.loop)
+        val bitmap = art.frames[index.coerceIn(0, art.frames.lastIndex)]
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return
+        val pop = popScale(ageMs)
+        val fade = (ageMs / 180f).coerceIn(0f, 1f)
+        val wiggle = sin(ageMs / 620f) * 1.2f
+        val span = OverlayRenderer.DESIGN * ART_SPAN_FRACTION *
+            overlay.scale.coerceIn(0.3f, 4f) * art.scale.coerceIn(0.5f, 3f)
+        canvas.save()
+        canvas.translate(overlay.x * OverlayRenderer.DESIGN, overlay.y * OverlayRenderer.DESIGN)
+        canvas.rotate(overlay.rotationDeg + wiggle)
+        canvas.scale(pop, pop)
+        target.set(-span / 2f, -span / 2f, span / 2f, span / 2f)
+        frameRect.set(0, 0, bitmap.width, bitmap.height)
+        framePaint.alpha = (255 * alpha * fade).toInt().coerceIn(0, 255)
+        canvas.drawBitmap(bitmap, frameRect, target, framePaint)
         canvas.restore()
     }
 
@@ -253,7 +296,8 @@ class ImportedStickerRenderer(
         return 0.45f + 0.65f * eased
     }
 
-    private companion object {
-        const val BASE_FRACTION = 0.30f
+    companion object {
+        /** Width of the artwork in design units for an overlay of scale 1; used by picker tiles. */
+        const val ART_SPAN_FRACTION = 0.30f
     }
 }

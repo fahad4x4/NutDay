@@ -24,3 +24,11 @@ __pycache__/
 *.pyc
 /dist/
 /tools/work/
+
+# Local-only reference material (original iOS app bundle + audit) — not published.
+/feirox-com-nutshell-1-1-0/
+/ORIGINAL_APP_AUDIT.md
+/*.zip
+/videos/
+/site/
+/.codewhale/

@@ -119,6 +119,12 @@ fun SettingsScreen(
                         .background(MaterialTheme.colorScheme.surfaceContainer),
                 ) {
                     QualityRow(
+                        title = stringResource(R.string.quality_retro),
+                        summary = stringResource(R.string.quality_retro_summary),
+                        selected = state.settings.quality == VideoQuality.RETRO,
+                        onClick = { viewModel.setQuality(VideoQuality.RETRO) },
+                    )
+                    QualityRow(
                         title = stringResource(R.string.quality_720),
                         summary = stringResource(R.string.quality_720_summary),
                         selected = state.settings.quality == VideoQuality.P720,

@@ -10,8 +10,8 @@ import com.abufaisal.nutday.domain.model.LabelData
 import com.abufaisal.nutday.domain.model.Overlay
 import com.abufaisal.nutday.domain.model.OverlayType
 import com.abufaisal.nutday.domain.motion.CameraPath
+import com.abufaisal.nutday.domain.timing.SegmentType
 import com.abufaisal.nutday.domain.timing.StoryTimeline
-import com.abufaisal.nutday.domain.timing.TimingConfig
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -29,25 +29,41 @@ class CameraTrackingRenderTest {
 
     private val canvasSize = 720
 
-    /** Linear pan: 1% of the frame width per frame at 10 fps, i.e. 0.1 frame width per second. */
+    /**
+     * Linear pan: 0.4% of the frame width per frame at 10 fps, i.e. 0.04 frame width per second.
+     * Long enough (8 s) to cover the source range of the transition under test.
+     */
     private fun linearPath(): CameraPath {
-        val frames = 40
+        val frames = 80
         val offsets = FloatArray(frames * 2)
         for (i in 0 until frames) {
-            offsets[i * 2] = i * 0.01f
+            offsets[i * 2] = i * 0.004f
             offsets[i * 2 + 1] = 0f
         }
         return CameraPath.fromOffsets(10f, offsets)
     }
 
+    /**
+     * Holds at 0 s / 8 s / 12.5 s: the first gap is 3.7 s of footage, so it is time-lapsed.
+     *
+     * These tests are about the frozen-hold model specifically (a hold must not pan, a transition
+     * must follow the scene at its own speed), so they opt into both legacy flags instead of relying
+     * on a default that is now live footage.
+     */
     private fun timeline(): StoryTimeline {
-        val markers = listOf(
-            TimingConfig.SHOT_PRE_ROLL_MS,
-            TimingConfig.SHOT_PRE_ROLL_MS + TimingConfig.SHUTTER_COOLDOWN_MS,
-            TimingConfig.SHOT_PRE_ROLL_MS + 2 * TimingConfig.SHUTTER_COOLDOWN_MS,
+        val markers = listOf(0L, 8_000L, 12_500L)
+        return StoryTimeline.fromMarkers(
+            markers,
+            13_000L,
+            timeLapse = true,
+            freezeHolds = true,
         )
-        val recording = markers.last() + TimingConfig.SHOT_HOLD_MS + TimingConfig.POST_ROLL_MS
-        return StoryTimeline.fromMarkers(markers, recording)
+    }
+
+    /** Composition time inside the first (sped-up) transition, [offsetMs] after it begins. */
+    private fun transitionTime(offsetMs: Long): Long {
+        val transition = timeline().segments.first { it.type == SegmentType.TRANSITION }
+        return transition.compositionStartMs + offsetMs
     }
 
     private fun overlay(track: Boolean = true) = Overlay(
@@ -102,25 +118,44 @@ class CameraTrackingRenderTest {
     }
 
     @Test
-    fun exportedOverlayFollowsTheCameraPath() {
+    fun holdPinsTheOverlayToTheMarkerFrame() {
         val path = linearPath()
         val early = captionCenter(1_000L, path, track = true)
         val late = captionCenter(2_000L, path, track = true)
 
         assertNotNull("caption must be drawn", early)
         assertNotNull("caption must be drawn", late)
+        // The hold is a still of one source frame, so tracking must not move the overlay inside it.
+        assertEquals("a frozen hold must not pan", 0f, late!! - early!!, 2f)
+    }
 
-        // 1 s of a 0.1 frame-width-per-second pan == 0.1 * 720 px == 72 px.
-        val expected = 0.10f * canvasSize
-        val measured = late!! - early!!
-        assertEquals("overlay must follow the measured pan", expected, measured, 6f)
+    @Test
+    fun transitionAdvancesTheOverlayAtTheSegmentSpeed() {
+        val path = linearPath()
+        val timeline = timeline()
+        val transition = timeline.segments.first { it.type == SegmentType.TRANSITION }
+        val early = captionCenter(transitionTime(200), path, track = true)
+        val late = captionCenter(transitionTime(1_200), path, track = true)
+
+        assertNotNull("caption must be drawn", early)
+        assertNotNull("caption must be drawn", late)
+
+        // One composition second of a 1.85x transition == 1.85 s of a 0.04 width-per-second pan.
+        val sourceSeconds = transition.speed.toDouble()
+        val expected = (sourceSeconds * 0.04 * canvasSize).toFloat()
+        assertEquals(
+            "overlay must follow the scene at the segment's playback rate",
+            expected,
+            late!! - early!!,
+            6f,
+        )
     }
 
     @Test
     fun overlayWithoutTrackingStaysPut() {
         val path = linearPath()
-        val early = captionCenter(1_000L, path, track = false)
-        val late = captionCenter(2_000L, path, track = false)
+        val early = captionCenter(transitionTime(200), path, track = false)
+        val late = captionCenter(transitionTime(1_200), path, track = false)
         assertNotNull(early)
         assertNotNull(late)
         assertEquals("untracked overlay must not move", 0f, late!! - early!!, 2f)
@@ -128,8 +163,8 @@ class CameraTrackingRenderTest {
 
     @Test
     fun missingPathLeavesOverlayInPlace() {
-        val early = captionCenter(1_000L, null, track = true)
-        val late = captionCenter(2_000L, null, track = true)
+        val early = captionCenter(transitionTime(200), null, track = true)
+        val late = captionCenter(transitionTime(1_200), null, track = true)
         assertNotNull(early)
         assertNotNull(late)
         assertEquals(0f, late!! - early!!, 2f)

@@ -173,13 +173,15 @@ private fun HomeHeader(onCreate: () -> Unit, onSettings: () -> Unit, count: Int)
             androidx.compose.foundation.Image(
                 painter = painterResource(R.drawable.ic_splash),
                 contentDescription = null,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
             )
             Spacer(Modifier.width(10.dp))
             Text(
                 text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.displayMedium,
+                style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
             IconButton(onClick = onSettings, modifier = Modifier.size(Dimens.MinTouchTarget)) {

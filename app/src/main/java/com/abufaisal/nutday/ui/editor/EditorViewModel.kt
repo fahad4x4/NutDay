@@ -18,6 +18,7 @@ import com.abufaisal.nutday.domain.model.Project
 import com.abufaisal.nutday.domain.timing.OverlayTiming
 import com.abufaisal.nutday.domain.timing.StoryTimeline
 import com.abufaisal.nutday.stickers.ImportedSticker
+import com.abufaisal.nutday.stickers.ImportedStickerRenderer
 import com.abufaisal.nutday.stickers.ImportedStickerRepository
 import com.abufaisal.nutday.stickers.SvgArtwork
 import com.abufaisal.nutday.stickers.StickerUsageRepository
@@ -123,6 +124,31 @@ class EditorViewModel @Inject constructor(
     }
 
     fun importedArtwork(id: String): SvgArtwork? = importedStickers.cachedArtwork(id)
+
+    /** Decoded flipbook frames for the editor preview, or null for vector stickers. */
+    fun importedFlipbook(id: String): ImportedStickerRenderer.FlipbookArt? =
+        importedStickers.cachedFlipbook(id)
+
+    /**
+     * Loads one imported sticker's parsed artwork so the picker can draw a real thumbnail for it.
+     * The picker calls this for tiles that have no cached artwork yet; the repository caches the
+     * result in memory and on disk, so repeat calls are cheap.
+     */
+    fun ensureArtwork(id: String) {
+        viewModelScope.launch { importedStickers.ensureArtwork(id) }
+    }
+
+    /** Loads whatever a sticker needs: parsed SVG artwork, or decoded flipbook frames. */
+    fun ensureStickerArt(id: String) {
+        viewModelScope.launch {
+            val sticker = importedStickers.sticker(id)
+            if (sticker?.data?.isFlipbook == true) {
+                importedStickers.ensureFrames(id)
+            } else {
+                importedStickers.ensureArtwork(id)
+            }
+        }
+    }
 
     fun setStickerTint(argb: Int) {
         _state.update { it.copy(stickerTintArgb = argb) }

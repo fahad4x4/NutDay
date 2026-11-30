@@ -207,23 +207,27 @@ class CaptureViewModel @Inject constructor(
         _state.update {
             it.copy(
                 phase = CapturePhase.RECORDING,
-                // The first shot keeps SHOT_PRE_ROLL_MS of footage before its marked moment so the
-                // story opens on real footage like the reference app, and so a full-cadence capture
-                // composes to ~14 s (pre-roll + 2 x cooldown + hold + post-roll).
-                markers = listOf(TimingConfig.SHOT_PRE_ROLL_MS),
+                // Recording opens with no marker; the tap that started it immediately marks shot 1,
+                // so the user only ever taps three times and the movie opens on the first frame of
+                // the recording, exactly like the reference.
+                markers = emptyList(),
                 elapsedMs = 0L,
-                cooldownRemainingMs = TimingConfig.SHUTTER_COOLDOWN_MS,
+                cooldownRemainingMs = 0L,
             )
         }
-        _events.trySend(CaptureEvent.ShotMarked(1))
+        addMarker()
         startTicker()
     }
 
     private fun addMarker() {
         val elapsed = SystemClock.elapsedRealtime() - startElapsedMs
         val current = _state.value
-        val markers = (current.markers + elapsed).take(3)
-        val cooldown = if (markers.size >= 3) 0L else TimingConfig.SHUTTER_COOLDOWN_MS
+        val lastMarker = current.markers.lastOrNull()
+        // The shutter ring already blocks early taps; this guard stops a tap that races the 50 ms
+        // ticker from creating two markers closer together than the minimum gap.
+        if (lastMarker != null && elapsed - lastMarker < TimingConfig.MIN_TAP_GAP_MS) return
+        val markers = (current.markers + elapsed).take(TimingConfig.SHOT_COUNT)
+        val cooldown = if (markers.size >= TimingConfig.SHOT_COUNT) 0L else TimingConfig.MIN_TAP_GAP_MS
         _state.update {
             it.copy(
                 markers = markers,
@@ -242,15 +246,14 @@ class CaptureViewModel @Inject constructor(
                 if (current.phase != CapturePhase.RECORDING) break
                 val elapsed = SystemClock.elapsedRealtime() - startElapsedMs
                 val lastMarker = current.markers.lastOrNull()
-                val cooldown = if (current.markers.size >= 3 || lastMarker == null) {
+                val cooldown = if (current.markers.size >= TimingConfig.SHOT_COUNT || lastMarker == null) {
                     0L
                 } else {
-                    (lastMarker + TimingConfig.SHUTTER_COOLDOWN_MS - elapsed).coerceAtLeast(0L)
+                    (lastMarker + TimingConfig.MIN_TAP_GAP_MS - elapsed).coerceAtLeast(0L)
                 }
                 _state.update { it.copy(elapsedMs = elapsed, cooldownRemainingMs = cooldown) }
                 if (current.markers.size >= 3 &&
-                    elapsed >= current.markers.last() + TimingConfig.SHOT_HOLD_MS +
-                    TimingConfig.POST_ROLL_MS
+                    elapsed >= current.markers.last() + TimingConfig.STOP_AFTER_LAST_MARKER_MS
                 ) {
                     stopAndFinalize()
                     break

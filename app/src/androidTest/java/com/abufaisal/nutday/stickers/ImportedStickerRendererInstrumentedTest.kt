@@ -43,7 +43,7 @@ class ImportedStickerRendererInstrumentedTest {
         val bitmap = Bitmap.createBitmap(512, 512, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         canvas.scale(512f / OverlayRenderer.DESIGN, 512f / OverlayRenderer.DESIGN)
-        val renderer = ImportedStickerRenderer { artwork }
+        val renderer = ImportedStickerRenderer(provider = { artwork })
         renderer.draw(
             canvas,
             Overlay(
@@ -100,7 +100,7 @@ class ImportedStickerRendererInstrumentedTest {
     @Test
     fun overlayRendererBoundsIncludeImportedSticker() {
         val artwork = loadAsset("stroke_sample.svg", "stroke")
-        val renderer = OverlayRenderer(context) { artwork }
+        val renderer = OverlayRenderer(context, importedProvider = { artwork })
         renderer.setStory(null, emptyList(), watermarkEnabled = false)
         val overlay = Overlay(
             id = "overlay",

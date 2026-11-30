@@ -20,9 +20,19 @@ data class PackSticker(
     @SerialName("recommended_draw_ms") val recommendedDrawMs: Long = 700,
     @SerialName("reveal_mode") val revealMode: String = "none",
     @SerialName("mask_stroke_width") val maskStrokeWidth: Float = 0f,
-    val svg: String,
+    val svg: String = "",
     val thumb: String = "",
-)
+    /** Flipbook frames, relative to the pack root. Empty for a vector sticker. */
+    val frames: List<String> = emptyList(),
+    /** Playback rate of [frames]. */
+    val fps: Int = 12,
+    /** False plays the sequence once and holds the last frame. */
+    val loop: Boolean = true,
+    /** Render size multiplier baked into the source artwork. */
+    val scale: Float = 1f,
+) {
+    val isFlipbook: Boolean get() = frames.isNotEmpty()
+}
 
 @Serializable
 data class PackSource(
@@ -45,14 +55,15 @@ data class StickerPackManifest(
 
 data class ImportedSticker(
     val data: PackSticker,
-    val svgFile: File,
+    val svgFile: File?,
     val thumbFile: File?,
+    val frameFiles: List<File> = emptyList(),
 ) {
     val id: String get() = data.id
     val name: String get() = data.name
     val category: String get() = data.category
     val tags: List<String> get() = data.tags
-    val tintable: Boolean get() = data.tintable
+    val tintable: Boolean get() = data.tintable && !data.isFlipbook
 }
 
 data class ImportedPack(

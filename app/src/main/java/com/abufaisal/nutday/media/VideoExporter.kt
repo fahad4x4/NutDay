@@ -2,6 +2,7 @@ package com.abufaisal.nutday.media
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PorterDuff
@@ -16,12 +17,14 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.audio.SpeedProvider
 import androidx.media3.effect.BitmapOverlay
 import androidx.media3.transformer.Effects
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
@@ -32,11 +35,13 @@ import androidx.media3.transformer.Transformer
 import androidx.media3.transformer.VideoEncoderSettings
 import com.abufaisal.nutday.domain.model.Project
 import com.abufaisal.nutday.domain.model.VideoQuality
+import com.abufaisal.nutday.domain.timing.SegmentType
 import com.abufaisal.nutday.domain.timing.StoryTimeline
 import com.abufaisal.nutday.domain.timing.TimingConfig
 import com.abufaisal.nutday.overlay.OverlayRenderer
 import com.abufaisal.nutday.stickers.ImportedStickerRepository
 import java.io.File
+import java.io.FileOutputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -51,6 +56,10 @@ data class ExportRequest(
     val outputPath: String,
     val watermarkEnabled: Boolean = true,
     val cameraTrackingEnabled: Boolean = true,
+    /** Retime the gaps between shots; defaults to the measured reference behaviour. */
+    val timeLapse: Boolean = TimingConfig.TIMELAPSE_ENABLED,
+    /** Freeze each shot into a still instead of playing its live footage. */
+    val freezeHolds: Boolean = TimingConfig.FREEZE_HOLDS_ENABLED,
 )
 
 data class ExportOutcome(
@@ -78,6 +87,14 @@ class VideoExporter(
     private val importedStickers: ImportedStickerRepository? = null,
 ) {
 
+    private companion object {
+        /**
+         * Frame rate of a frozen hold. Media3's image item needs a rate to turn the still into a
+         * constant stream of picture frames; 30 matches the camera and the transitions.
+         */
+        const val STILL_FRAME_RATE = 30
+    }
+
     suspend fun export(
         request: ExportRequest,
         onProgress: (ExportProgress) -> Unit = {},
@@ -86,16 +103,30 @@ class VideoExporter(
         val timeline = StoryTimeline.fromMarkers(
             markers = request.project.markersMs,
             recordingDurationMs = request.project.videoDurationMs,
+            timeLapse = request.timeLapse,
+            freezeHolds = request.freezeHolds,
         )
         check(timeline.durationMs > 0) { "Nothing to export" }
         val source = File(request.project.videoPath)
         check(source.exists()) { "Recorded video is missing" }
 
-        // Blocking I/O (file setup, media probing, sticker artwork loading) runs off the main thread.
-        val sourceHasAudio = withContext(Dispatchers.IO) {
+        // Blocking I/O (file setup, media probing, still extraction, sticker artwork loading) runs
+        // off the main thread.
+        val stillDirectory = File(context.cacheDir, "export-stills")
+        val (sourceHasAudio, stills) = withContext(Dispatchers.IO) {
             output.parentFile?.mkdirs()
             if (output.exists()) output.delete()
-            hasAudioTrack(source)
+            stillDirectory.deleteRecursively()
+            stillDirectory.mkdirs()
+            val audio = hasAudioTrack(source)
+            val frames = timeline.segments.mapIndexedNotNull { index, segment ->
+                if (segment.type == SegmentType.HOLD) {
+                    index to extractStill(source, segment.sourceStartMs, File(stillDirectory, "hold_$index.png"))
+                } else {
+                    null
+                }
+            }.toMap()
+            audio to frames
         }
         withContext(Dispatchers.IO) {
             importedStickers?.preload(request.project.overlays.mapNotNull { it.stickerId })
@@ -104,6 +135,7 @@ class VideoExporter(
         val renderer = OverlayRenderer(
             context = context,
             importedProvider = importedStickers?.let { repository -> repository::cachedArtwork },
+            importedFrameProvider = importedStickers?.let { repository -> repository::cachedFlipbook },
         )
         renderer.setStory(
             timeline = timeline,
@@ -119,29 +151,63 @@ class VideoExporter(
             request.quality.sizePx,
             Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
         )
-        val items = timeline.segments.map { segment ->
-            val clip = MediaItem.Builder()
-                .setUri(Uri.fromFile(source))
-                .setClippingConfiguration(
-                    MediaItem.ClippingConfiguration.Builder()
-                        .setStartPositionMs(segment.sourceStartMs)
-                        .setEndPositionMs(segment.sourceEndMs)
-                        .build(),
-                )
-                .build()
-            val keepSegmentAudio = request.keepAudio && sourceHasAudio
-            EditedMediaItem.Builder(clip)
-                .setRemoveAudio(!keepSegmentAudio)
-                .setEffects(Effects(emptyList(), listOf(presentation)))
-                .build()
+        val items = timeline.segments.mapIndexed { index, segment ->
+            when (segment.type) {
+                SegmentType.HOLD -> {
+                    // A hold is a frozen still of the exact frame at its marker, not live footage.
+                    val still = stills[index] ?: error("Missing still frame for hold $index")
+                    val image = MediaItem.Builder()
+                        .setUri(Uri.fromFile(still))
+                        .setMimeType(MimeTypes.IMAGE_PNG)
+                        // DefaultAssetLoaderFactory only hands an item to ImageAssetLoader when the
+                        // MediaItem itself carries an image duration; EditedMediaItem.durationUs
+                        // alone is not enough and the still would be parsed by ExoPlayer instead.
+                        .setImageDurationMs(segment.compositionDurationMs)
+                        .build()
+                    EditedMediaItem.Builder(image)
+                        .setDurationUs(segment.compositionDurationMs * 1_000L)
+                        .setFrameRate(STILL_FRAME_RATE)
+                        .setEffects(Effects(emptyList(), listOf(presentation)))
+                        .build()
+                }
+
+                SegmentType.SHOT,
+                SegmentType.TRANSITION,
+                -> {
+                    val clip = MediaItem.Builder()
+                        .setUri(Uri.fromFile(source))
+                        .setClippingConfiguration(
+                            MediaItem.ClippingConfiguration.Builder()
+                                .setStartPositionMs(segment.sourceStartMs)
+                                .setEndPositionMs(segment.sourceEndMs)
+                                .build(),
+                        )
+                        .build()
+                    val keepSegmentAudio = request.keepAudio && sourceHasAudio
+                    val itemBuilder = EditedMediaItem.Builder(clip)
+                        .setRemoveAudio(!keepSegmentAudio)
+                        .setEffects(Effects(emptyList(), listOf(presentation)))
+                    // Shots play slightly slow and transitions play fast; the frozen model can
+                    // also time-lapse a gap. Media3 applies one SpeedProvider to picture and sound
+                    // together, so audio stays in sync without a separate pass.
+                    if (segment.speed != 1f) {
+                        itemBuilder.setSpeed(ConstantSpeedProvider(segment.speed))
+                    }
+                    itemBuilder.build()
+                }
+            }
         }
-        val trackTypes = buildSet {
-            add(C.TRACK_TYPE_VIDEO)
-            if (request.keepAudio && sourceHasAudio) add(C.TRACK_TYPE_AUDIO)
+        // Builder(List) starts from the default track set {TRACK_TYPE_NONE}, which is the only
+        // state in which the experimental force flags are legal. Builder(Set<Int>) instead takes
+        // the concrete required tracks ({AUDIO}/{VIDEO}) and rejects the force flags outright.
+        val sequenceBuilder = EditedMediaItemSequence.Builder(items)
+        if (request.keepAudio && sourceHasAudio) {
+            // The movie opens on a still, so the audio track must be forced: Transformer 1.11.1
+            // rejects a sequence that starts with an item without audio followed by items with
+            // audio. Forced silence covers every hold, and the transitions keep their own sound.
+            sequenceBuilder.experimentalSetForceAudioTrack(true)
         }
-        val sequence = EditedMediaItemSequence.Builder(trackTypes)
-            .addItems(items)
-            .build()
+        val sequence = sequenceBuilder.build()
         val composition = Composition.Builder(sequence)
             .setEffects(Effects(emptyList(), listOf(OverlayEffect(listOf<TextureOverlay>(overlay)))))
             .build()
@@ -149,15 +215,18 @@ class VideoExporter(
         val encoderFactory = DefaultEncoderFactory.Builder(context)
             .setRequestedVideoEncoderSettings(
                 VideoEncoderSettings.Builder()
-                    .setBitrate(
-                        if (request.quality == VideoQuality.P1080) {
-                            TimingConfig.EXPORT_VIDEO_BITRATE_1080
-                        } else {
-                            TimingConfig.EXPORT_VIDEO_BITRATE_720
-                        },
-                    )
+                    .setBitrate(videoBitrateFor(request.quality))
                     .build(),
             )
+            .apply {
+                // Only the reference profile pins the audio rate; the default AAC rate is kept
+                // unchanged for 720p and 1080p.
+                audioBitrateFor(request.quality)?.let { bitrate ->
+                    setRequestedAudioEncoderSettings(
+                        AudioEncoderSettings.Builder().setBitrate(bitrate).build(),
+                    )
+                }
+            }
             .build()
 
         val completion = CompletableDeferred<ExportOutcome>()
@@ -235,7 +304,58 @@ class VideoExporter(
             } finally {
                 progressJob.cancel()
                 renderer.clearCaches()
+                withContext(Dispatchers.IO) { stillDirectory.deleteRecursively() }
             }
+        }
+    }
+
+    private fun videoBitrateFor(quality: VideoQuality): Int = when (quality) {
+        VideoQuality.RETRO -> TimingConfig.EXPORT_VIDEO_BITRATE_RETRO
+        VideoQuality.P720 -> TimingConfig.EXPORT_VIDEO_BITRATE_720
+        VideoQuality.P1080 -> TimingConfig.EXPORT_VIDEO_BITRATE_1080
+    }
+
+    /** Null keeps Media3's own AAC bitrate, so the existing profiles encode exactly as before. */
+    private fun audioBitrateFor(quality: VideoQuality): Int? = when (quality) {
+        VideoQuality.RETRO -> TimingConfig.EXPORT_AUDIO_BITRATE_RETRO
+        VideoQuality.P720, VideoQuality.P1080 -> null
+    }
+
+    /**
+     * One constant playback rate for a single [EditedMediaItem]. Media3 applies it to video and
+     * audio together, so a sped-up transition keeps picture and sound in sync.
+     */
+    private class ConstantSpeedProvider(private val speed: Float) : SpeedProvider {
+        override fun getSpeed(positionUs: Long): Float = speed
+        override fun getNextSpeedChangeTimeUs(positionUs: Long): Long = C.TIME_UNSET
+    }
+
+    /**
+     * Writes the exact source frame at [markerMs] to [outFile] as a PNG.
+     *
+     * [MediaMetadataRetriever.OPTION_CLOSEST] decodes forward from the previous sync frame instead of
+     * snapping to it, so the hold shows the frame the user actually saw under the shutter.
+     */
+    private fun extractStill(source: File, markerMs: Long, outFile: File): File {
+        val retriever = MediaMetadataRetriever()
+        return try {
+            retriever.setDataSource(source.absolutePath)
+            val markerUs = markerMs * 1_000L
+            val frame = retriever.getFrameAtTime(markerUs, MediaMetadataRetriever.OPTION_CLOSEST)
+                ?: retriever.getFrameAtTime(markerUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: error("Could not read the frame at ${markerMs}ms")
+            try {
+                FileOutputStream(outFile).use { stream ->
+                    check(frame.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                        "Could not encode the frame at ${markerMs}ms"
+                    }
+                }
+            } finally {
+                frame.recycle()
+            }
+            outFile
+        } finally {
+            retriever.release()
         }
     }
 

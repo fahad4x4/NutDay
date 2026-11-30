@@ -543,7 +543,7 @@ private fun ShotProgress(state: CaptureUiState) {
     }
     Spacer(Modifier.height(4.dp))
     Text(
-        text = stringResource(R.string.capture_shot_counter, state.shotCount.coerceAtLeast(1)),
+        text = stringResource(R.string.capture_shot_counter, state.shotCount),
         style = MaterialTheme.typography.labelMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -554,7 +554,7 @@ private fun ShutterButton(state: CaptureUiState, onClick: () -> Unit) {
     val interaction = remember { MutableInteractionSource() }
     val enabled = state.canTapShutter && state.phase != CapturePhase.STARTING
     val cooldownFraction = if (state.phase == CapturePhase.RECORDING && state.shotCount < 3) {
-        1f - (state.cooldownRemainingMs.toFloat() / TimingConfig.SHUTTER_COOLDOWN_MS).coerceIn(0f, 1f)
+        1f - (state.cooldownRemainingMs.toFloat() / TimingConfig.MIN_TAP_GAP_MS).coerceIn(0f, 1f)
     } else {
         0f
     }

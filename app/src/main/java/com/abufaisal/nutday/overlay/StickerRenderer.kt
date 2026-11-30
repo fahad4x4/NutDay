@@ -72,15 +72,16 @@ class StickerRenderer(private val fonts: FontProvider) {
     }
     private val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 4.1f
+        // Wider and darker than the white line so the artwork still reads on bright footage.
+        strokeWidth = 6.4f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-        color = Color.argb(48, 0, 0, 0)
+        color = Color.argb(150, 0, 0, 0)
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val shadowFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.argb(42, 0, 0, 0)
+        color = Color.argb(130, 0, 0, 0)
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
@@ -88,7 +89,7 @@ class StickerRenderer(private val fonts: FontProvider) {
     }
     private val shadowTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textAlign = Paint.Align.CENTER
-        color = Color.argb(48, 0, 0, 0)
+        color = Color.argb(150, 0, 0, 0)
     }
     private val measure = PathMeasure()
     private val scratch = Path()
@@ -108,7 +109,7 @@ class StickerRenderer(private val fonts: FontProvider) {
         canvas.save()
         canvas.translate(overlay.x * DESIGN, overlay.y * DESIGN)
         canvas.rotate(overlay.rotationDeg + wiggle)
-        val baseSize = DESIGN * BASE_STICKER_FRACTION * overlay.scale.coerceIn(0.35f, 3.5f)
+        val baseSize = DESIGN * ART_SPAN_FRACTION * overlay.scale.coerceIn(0.35f, 3.5f)
         val pop = OverlayTiming.enterScale(progress.coerceAtLeast(if (ageMs < 160) 0f else 1f))
         canvas.scale(pop, pop)
         canvas.translate(-baseSize / 2f, -baseSize / 2f)
@@ -132,7 +133,7 @@ class StickerRenderer(private val fonts: FontProvider) {
 
     private fun drawShadow(canvas: Canvas, art: Artwork, progress: Float) {
         canvas.save()
-        canvas.translate(1.5f, 1.8f)
+        canvas.translate(1.8f, 2.1f)
         for (path in art.outlines) drawTrimmed(canvas, path, progress, shadow)
         for (shape in art.fills) {
             fill.color = shadow.color
@@ -622,6 +623,11 @@ class StickerRenderer(private val fonts: FontProvider) {
 
     companion object {
         const val DESIGN = 1080f
-        private const val BASE_STICKER_FRACTION = 0.27f
+
+        /**
+         * Width of the artwork in design units for an overlay of scale 1. The picker uses this to
+         * fit a tile exactly instead of guessing at the design-space transform.
+         */
+        const val ART_SPAN_FRACTION = 0.27f
     }
 }

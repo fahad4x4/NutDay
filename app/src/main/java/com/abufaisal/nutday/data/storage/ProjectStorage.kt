@@ -140,6 +140,7 @@ class ProjectStorage @Inject constructor(@ApplicationContext private val context
 
     fun hasRoomForExport(quality: com.abufaisal.nutday.domain.model.VideoQuality): Boolean {
         val estimate = when (quality) {
+            com.abufaisal.nutday.domain.model.VideoQuality.RETRO -> 15L * 1024L * 1024L
             com.abufaisal.nutday.domain.model.VideoQuality.P720 -> 45L * 1024L * 1024L
             com.abufaisal.nutday.domain.model.VideoQuality.P1080 -> 110L * 1024L * 1024L
         }
