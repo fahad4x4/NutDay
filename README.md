@@ -245,7 +245,7 @@ locally. Android backup is disabled. Sharing is an explicit `ACTION_SEND` initia
 
 ## Credits and licenses
 
-NutDay — designed and developed by AbuFaisal.
+NutDay — designed and developed by AbuFaisal. Released under the [MIT License](LICENSE).
 
 Built with Jetpack Compose, CameraX, Media3, Hilt/Dagger, Room, DataStore, WorkManager, Coil, Kotlin
 and Kotlin Coroutines. Fonts are bundled offline under the SIL Open Font License: Anton, Tajawal, and
